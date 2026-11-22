@@ -1,0 +1,1728 @@
+//! Complete BBC Micro Repton (1985, Tim Tyler / Superior Software) game engine.
+//!
+//! Faithfully implements all 12 screens (A–L), 5-bit map decompression, smooth 4-step
+//! tile scrolling, rock/egg falling & rolling physics, egg hatching & monster AI,
+//! keys & safes, diamonds & earth scoring, 6000 countdown timer with <300 warning flash,
+//! death explosion sequence, dissolve transitions, mini-map (Screens A–H), password entry,
+//! high score entry & table, completion screen, intro fanfare, and 3-channel in-game music.
+
+use crate::assets::{
+    ENCODED_MAPS, INTRO_MUSIC_CH1, INTRO_MUSIC_CH2, INTRO_MUSIC_CH3, MAIN_MUSIC_CH1,
+    MAIN_MUSIC_CH2, MAIN_MUSIC_CH3, MINIMAP_CHARS, OBJECT_TILES, PASSWORDS,
+    REPTON_MOVING_LEFT_SPRITES, REPTON_MOVING_RIGHT_SPRITES, REPTON_POSE_OFFSETS,
+    REPTON_STANDING_IDLE_SPRITES, SCREEN_COLOURS, SPRITE_OFFSET_CRACKED_EGG, SPRITE_OFFSET_EGG,
+    SPRITE_OFFSET_MONSTER_LEFT, SPRITE_OFFSET_MONSTER_RIGHT, SPRITE_OFFSET_MONSTER_STANDING,
+    SPRITE_OFFSET_ROCK,
+};
+use crate::audio::BbcAudio;
+use crate::key_strip::{StripAction, StripState};
+use crate::video::BbcScreen;
+
+// Object IDs (0x00..=0x1F)
+const OBJ_TL_ROUND_BRICK: u8 = 0x00;
+const OBJ_TR_ROUND_BRICK: u8 = 0x01;
+const OBJ_TL_ROUND_SOLID: u8 = 0x09;
+const OBJ_TR_ROUND_SOLID: u8 = 0x0A;
+const OBJ_HORIZ_OVALS: u8 = 0x15;
+const OBJ_OFFSCREEN_SOLID: u8 = 0x16;
+const OBJ_SAFE: u8 = 0x17;
+const OBJ_EARTH_1: u8 = 0x18;
+const OBJ_EARTH_3: u8 = 0x1A;
+const OBJ_KEY: u8 = 0x1B;
+const OBJ_EGG: u8 = 0x1C;
+const OBJ_ROCK: u8 = 0x1D;
+const OBJ_DIAMOND: u8 = 0x1E;
+const OBJ_EMPTY: u8 = 0x1F;
+const OBJ_REPTON_MARKER: u8 = 0xFF;
+
+const OFFSCREEN_TILE: u8 = 0x15;
+
+#[derive(Clone, Copy, Default)]
+pub struct InputState {
+    pub up: bool,
+    pub down: bool,
+    pub left: bool,
+    pub right: bool,
+    pub space_pressed: bool,
+    pub return_pressed: bool,
+    pub escape_pressed: bool,
+    pub map_pressed: bool,
+    pub password_pressed: bool,
+    pub restart_pressed: bool,
+    pub sound_on_pressed: bool,
+    pub sound_off_pressed: bool,
+    pub music_on_pressed: bool,
+    pub music_off_pressed: bool,
+}
+
+#[derive(Clone, Copy, Default)]
+struct Monster {
+    active: bool,
+    xpos: u8, // 128x128 tile coords
+    ypos: u8,
+    dx: i8, // -1, 0, +1
+    dy: i8,
+    wait_counter: u8, // 0..64 cracked egg, 64..128 standing, >=128 chasing
+}
+
+#[derive(Clone)]
+struct HighScoreEntry {
+    score: u32,
+    name: String,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum DissolveTarget {
+    Status,
+    MiniMap,
+    LevelDraw,
+    HighScoreEntry,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum GameMode {
+    Status,
+    IntroMusic {
+        note_idx: usize,
+        wait_vsyncs: u8,
+    },
+    Dissolve {
+        passes_left: u8,
+        target: DissolveTarget,
+    },
+    LevelDraw {
+        row: usize,
+    },
+    Playing,
+    OutOfTime {
+        wait_vsyncs: u8,
+    },
+    Dying {
+        step: u8,
+        wait_vsyncs: u8,
+    },
+    MiniMap,
+    PasswordEntry,
+    PasswordFeedback {
+        matched: bool,
+        wait_vsyncs: u8,
+    },
+    HighScoreEntry,
+    HighScoreTable,
+    Completed,
+}
+
+pub struct ReptonGame {
+    pub screen: BbcScreen,
+    pub mode: GameMode,
+
+    // Level & player state
+    pub level: usize,            // 0..12 (Screens A..L)
+    pub started_on_level: usize, // level player started from (for completion message)
+    pub lives: i32,              // 3 = 4 lives left (0-based like original)
+    pub score: u32,
+    pub hi_score: u32,
+    pub time_left: u32,          // starts at 6000
+    pub diamonds_left: u32,
+
+    // Sound & music flags
+    pub sound_on: bool,
+    pub music_on: bool,
+
+    // Map (32x32 objects)
+    map: [u8; 1024],
+
+    // Viewport top-left in 128x128 tile coordinates (wrapping u8 like 6502)
+    view_x: u8,
+    view_y: u8,
+
+    // Repton movement & animation
+    vert_dir: i8, // +1 = up, -1 = down, 0 = none
+    horiz_dir: i8, // +1 = right, -1 = left, 0 = none
+    repton_pose: usize,
+    idle_counter: u8,
+    main_loop_counter: u8,
+    tick_divider: u8, // paces main loop to authentic BBC Micro speed (~25 Hz)
+
+    // Monsters (up to 4 slots, matching original CMP #$18 step 6)
+    monsters: [Monster; 4],
+
+    // In-game music sequencer (clocked at 50 Hz VSYNC, note every 8th VSYNC)
+    music_rate_cycle: u8,
+    music_note_idx: u8,
+    music_enabled: bool,
+
+    // Text input buffer (for Password / High Score name, max 22 chars)
+    pub text_buf: String,
+
+    // High scores (8 entries)
+    high_scores: Vec<HighScoreEntry>,
+    restart_hides_hs: bool,
+
+    // PRNG state
+    rng: u32,
+}
+
+impl ReptonGame {
+    pub fn new() -> Self {
+        let high_scores = (0..8)
+            .map(|i| HighScoreEntry {
+                score: (8 - i as u32) * 1000,
+                name: "* Superior Software *".to_string(),
+            })
+            .collect();
+
+        let mut g = Self {
+            screen: BbcScreen::new(),
+            mode: GameMode::Status,
+            level: 0,
+            started_on_level: 0,
+            lives: 3,
+            score: 0,
+            hi_score: 8000,
+            time_left: 6000,
+            diamonds_left: 0,
+            sound_on: true,
+            music_on: true,
+            map: [OBJ_EMPTY; 1024],
+            view_x: 2,
+            view_y: 2,
+            vert_dir: 0,
+            horiz_dir: 0,
+            repton_pose: 10, // Standing
+            idle_counter: 0,
+            main_loop_counter: 0,
+            tick_divider: 0,
+            monsters: [Monster::default(); 4],
+            music_rate_cycle: 0xFF,
+            music_note_idx: 0xFF,
+            music_enabled: false,
+            text_buf: String::new(),
+            high_scores,
+            restart_hides_hs: true,
+            rng: 0x1985_BEEB,
+        };
+        g.load_level(0);
+        g.reset_life_state();
+        g.render_status_screen();
+        g
+    }
+
+    pub fn is_text_entry(&self) -> bool {
+        matches!(self.mode, GameMode::PasswordEntry | GameMode::HighScoreEntry)
+    }
+
+    pub fn is_new_game_unstarted(&self) -> bool {
+        self.lives == 3 && self.score == 0 && (self.time_left % 100) == 0 && self.time_left == 6000
+    }
+
+    pub fn strip_state(&self) -> StripState {
+        StripState {
+            sound_on: self.sound_on,
+            music_on: self.music_on,
+            in_game: matches!(self.mode, GameMode::Playing),
+            on_status: matches!(self.mode, GameMode::Status),
+            can_password: matches!(self.mode, GameMode::Status) && self.is_new_game_unstarted(),
+            can_map: self.level < 8,
+            on_map: matches!(self.mode, GameMode::MiniMap),
+        }
+    }
+
+    /// Handle a click or F-key press from the bottom function key strip.
+    pub fn handle_strip_action(&mut self, action: StripAction, audio: &BbcAudio) {
+        if self.is_text_entry() {
+            return;
+        }
+        match action {
+            StripAction::PlaySpace => match self.mode {
+                GameMode::Status => self.start_or_resume_from_status(audio),
+                GameMode::MiniMap => {
+                    self.render_status_screen();
+                    self.mode = GameMode::Status;
+                }
+                GameMode::HighScoreTable => {
+                    self.start_fresh_game(false);
+                }
+                GameMode::Completed => {
+                    self.level = 0;
+                    self.load_level(0);
+                    self.reset_life_state();
+                    self.render_status_screen();
+                    self.mode = GameMode::Status;
+                }
+                _ => {}
+            },
+            StripAction::StatusReturn => {
+                if self.mode == GameMode::Playing {
+                    self.music_enabled = false;
+                    audio.flush_all();
+                    self.begin_dissolve(DissolveTarget::Status);
+                }
+            }
+            StripAction::ShowMap => {
+                if self.level < 8 {
+                    match self.mode {
+                        GameMode::Status | GameMode::Playing => {
+                            self.music_enabled = false;
+                            audio.flush_all();
+                            self.begin_dissolve(DissolveTarget::MiniMap);
+                        }
+                        GameMode::MiniMap => {
+                            self.render_status_screen();
+                            self.mode = GameMode::Status;
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            StripAction::Password => {
+                if self.mode == GameMode::Status && self.is_new_game_unstarted() {
+                    self.enter_password_screen();
+                }
+            }
+            StripAction::ToggleSound => {
+                self.sound_on = !self.sound_on;
+                if !self.sound_on {
+                    audio.flush_all();
+                }
+                if self.mode == GameMode::Status {
+                    self.update_status_sound_music();
+                }
+            }
+            StripAction::ToggleMusic => {
+                self.music_on = !self.music_on;
+                if !self.music_on {
+                    audio.flush_all();
+                }
+                if self.mode == GameMode::Status {
+                    self.update_status_sound_music();
+                }
+            }
+            StripAction::KillRepton => {
+                if matches!(self.mode, GameMode::Playing | GameMode::Status) {
+                    self.begin_kill_repton(audio);
+                }
+            }
+            StripAction::Restart => {
+                self.music_enabled = false;
+                audio.flush_all();
+                self.restart_game();
+            }
+            StripAction::Unused | StripAction::HiResReserved => {}
+        }
+    }
+
+    /// Handle character typing during PasswordEntry or HighScoreEntry.
+    pub fn push_text_char(&mut self, ch: char) {
+        if !self.is_text_entry() {
+            return;
+        }
+        let b = ch as u32;
+        let allowed = (0x20..=0x3A).contains(&b)
+            || (0x41..=0x5A).contains(&b)
+            || (0x61..=0x7A).contains(&b);
+        if allowed && self.text_buf.len() < 22 {
+            self.text_buf.push(ch);
+            self.redraw_text_input();
+        }
+    }
+
+    pub fn backspace_text(&mut self) {
+        if !self.is_text_entry() {
+            return;
+        }
+        if self.text_buf.pop().is_some() {
+            self.redraw_text_input();
+        }
+    }
+
+    pub fn submit_text(&mut self, audio: &BbcAudio) {
+        match self.mode {
+            GameMode::PasswordEntry => {
+                let entered = self.text_buf.trim().to_ascii_lowercase();
+                let mut found = None;
+                for (i, &pw) in PASSWORDS.iter().enumerate() {
+                    if entered == pw.to_ascii_lowercase() {
+                        found = Some(i);
+                        break;
+                    }
+                }
+                if let Some(lvl) = found {
+                    self.level = lvl;
+                    self.started_on_level = lvl;
+                    self.screen.colour_mask = 0xF0;
+                    let letter = (b'A' + lvl as u8) as char;
+                    self.screen.write_str(11, 16, &format!("Screen {}", letter));
+                    self.load_level(lvl);
+                    self.reset_life_state();
+                    self.mode = GameMode::PasswordFeedback {
+                        matched: true,
+                        wait_vsyncs: 30,
+                    };
+                } else {
+                    self.screen.colour_mask = 0xF0;
+                    self.screen.write_str(4, 12, "Password not recognised");
+                    self.mode = GameMode::PasswordFeedback {
+                        matched: false,
+                        wait_vsyncs: 30,
+                    };
+                }
+                let _ = audio;
+            }
+            GameMode::HighScoreEntry => {
+                let name = if self.text_buf.trim().is_empty() {
+                    "Repton Player".to_string()
+                } else {
+                    self.text_buf.clone()
+                };
+                // Replace lowest high score and sort descending
+                if let Some((min_idx, _)) = self
+                    .high_scores
+                    .iter()
+                    .enumerate()
+                    .min_by_key(|(_, e)| e.score)
+                {
+                    self.high_scores[min_idx] = HighScoreEntry {
+                        score: self.score,
+                        name,
+                    };
+                }
+                self.high_scores.sort_by(|a, b| b.score.cmp(&a.score));
+                self.render_high_score_table();
+                self.mode = GameMode::HighScoreTable;
+            }
+            _ => {}
+        }
+    }
+
+    fn redraw_text_input(&mut self) {
+        let (x0, y0) = match self.mode {
+            GameMode::PasswordEntry => (4, 6),
+            GameMode::HighScoreEntry => (3, 22),
+            _ => return,
+        };
+        self.screen.colour_mask = 0xF0;
+        let padded = format!("{:<22}", self.text_buf);
+        self.screen.write_str(x0, y0, &padded[..22]);
+    }
+
+    /// Advance the game by one 50 Hz BBC Micro VSYNC tick (20 ms).
+    pub fn tick_vsync(&mut self, input: &InputState, audio: &BbcAudio) {
+        // 1. VSYNC-driven in-game music (IRQ2V fires every VSYNC, plays chord every 8th VSYNC)
+        if self.music_enabled && self.mode == GameMode::Playing {
+            self.music_rate_cycle = self.music_rate_cycle.wrapping_add(1);
+            if (self.music_rate_cycle & 0x07) == 0 {
+                self.music_note_idx = self.music_note_idx.wrapping_add(1);
+                if self.sound_on && self.music_on {
+                    let i = self.music_note_idx as usize;
+                    let n1 = MAIN_MUSIC_CH1[i];
+                    let n2 = MAIN_MUSIC_CH2[i];
+                    let n3 = MAIN_MUSIC_CH3[i];
+                    if n1 != 0 {
+                        audio.sound(0x11, 1, n1, 1);
+                    }
+                    if n2 != 0 {
+                        audio.sound(0x12, 1, n2, 1);
+                    }
+                    if n3 != 0 {
+                        audio.sound(0x13, 1, n3, 1);
+                    }
+                }
+            }
+        }
+
+        // 2. Global sound/music/restart keys (when not entering text)
+        if !self.is_text_entry() {
+            if input.sound_off_pressed {
+                self.sound_on = false;
+                audio.flush_all();
+                if self.mode == GameMode::Status {
+                    self.update_status_sound_music();
+                }
+            }
+            if input.sound_on_pressed {
+                self.sound_on = true;
+                if self.mode == GameMode::Status {
+                    self.update_status_sound_music();
+                }
+            }
+            if input.music_off_pressed {
+                self.music_on = false;
+                audio.flush_all();
+                if self.mode == GameMode::Status {
+                    self.update_status_sound_music();
+                }
+            }
+            if input.music_on_pressed {
+                self.music_on = true;
+                if self.mode == GameMode::Status {
+                    self.update_status_sound_music();
+                }
+            }
+            if input.restart_pressed
+                && matches!(
+                    self.mode,
+                    GameMode::Status
+                        | GameMode::Playing
+                        | GameMode::MiniMap
+                        | GameMode::HighScoreTable
+                        | GameMode::Completed
+                )
+            {
+                self.music_enabled = false;
+                audio.flush_all();
+                self.restart_game();
+                return;
+            }
+        }
+
+        // 3. State machine
+        match self.mode {
+            GameMode::Status => {
+                if input.password_pressed && self.is_new_game_unstarted() {
+                    self.enter_password_screen();
+                } else if input.map_pressed && self.level < 8 {
+                    self.begin_dissolve(DissolveTarget::MiniMap);
+                } else if input.escape_pressed {
+                    self.begin_kill_repton(audio);
+                } else if input.space_pressed {
+                    self.start_or_resume_from_status(audio);
+                }
+            }
+
+            GameMode::IntroMusic {
+                note_idx,
+                wait_vsyncs,
+            } => {
+                if wait_vsyncs > 0 {
+                    self.mode = GameMode::IntroMusic {
+                        note_idx,
+                        wait_vsyncs: wait_vsyncs - 1,
+                    };
+                } else if note_idx < 52 {
+                    if self.sound_on {
+                        let n1 = INTRO_MUSIC_CH1[note_idx];
+                        let n2 = INTRO_MUSIC_CH2[note_idx];
+                        let n3 = INTRO_MUSIC_CH3[note_idx];
+                        if n1 != 0 {
+                            audio.sound(0x11, 1, n1, 1);
+                        }
+                        if n2 != 0 {
+                            audio.sound(0x12, 1, n2, 1);
+                        }
+                        if n3 != 0 {
+                            audio.sound(0x13, 1, n3, 1);
+                        }
+                    }
+                    self.mode = GameMode::IntroMusic {
+                        note_idx: note_idx + 1,
+                        wait_vsyncs: 3, // 4 VSYNCs total = 80ms per chord
+                    };
+                } else {
+                    self.begin_dissolve(DissolveTarget::LevelDraw);
+                }
+            }
+
+            GameMode::Dissolve {
+                passes_left,
+                target,
+            } => {
+                if passes_left > 0 {
+                    self.screen.dissolve_pass(&mut self.rng);
+                    self.mode = GameMode::Dissolve {
+                        passes_left: passes_left - 1,
+                        target,
+                    };
+                } else {
+                    self.screen.clear();
+                    match target {
+                        DissolveTarget::Status => {
+                            self.render_status_screen();
+                            self.mode = GameMode::Status;
+                        }
+                        DissolveTarget::MiniMap => {
+                            self.render_minimap();
+                            self.mode = GameMode::MiniMap;
+                        }
+                        DissolveTarget::LevelDraw => {
+                            self.screen.set_level_palette(SCREEN_COLOURS[self.level]);
+                            self.mode = GameMode::LevelDraw { row: 0 };
+                        }
+                        DissolveTarget::HighScoreEntry => {
+                            self.render_high_score_entry();
+                            self.mode = GameMode::HighScoreEntry;
+                        }
+                    }
+                }
+            }
+
+            GameMode::LevelDraw { row } => {
+                if row < 32 {
+                    let tile_y = self.view_y.wrapping_add(row as u8);
+                    for col in 0..32usize {
+                        let tile_x = self.view_x.wrapping_add(col as u8);
+                        let tile = self.lookup_tile(tile_x, tile_y);
+                        self.screen.draw_tile(col, row, tile);
+                    }
+                    self.mode = GameMode::LevelDraw { row: row + 1 };
+                } else {
+                    // Draw active monsters & Repton and start in-game music
+                    self.draw_all_monsters();
+                    self.draw_repton();
+                    self.music_note_idx = 0xFF;
+                    self.music_rate_cycle = 0xFF;
+                    self.music_enabled = true;
+                    self.tick_divider = 0;
+                    self.mode = GameMode::Playing;
+                }
+            }
+
+            GameMode::Playing => {
+                if input.return_pressed {
+                    self.music_enabled = false;
+                    audio.flush_all();
+                    self.begin_dissolve(DissolveTarget::Status);
+                    return;
+                }
+                if input.escape_pressed {
+                    self.begin_kill_repton(audio);
+                    return;
+                }
+
+                // Pace main game loop to authentic BBC Micro 2MHz speed (~25 ticks/sec)
+                self.tick_divider ^= 1;
+                if self.tick_divider == 0 {
+                    self.step_gameplay(input, audio);
+                }
+            }
+
+            GameMode::OutOfTime { wait_vsyncs } => {
+                if wait_vsyncs > 1 {
+                    self.mode = GameMode::OutOfTime {
+                        wait_vsyncs: wait_vsyncs - 1,
+                    };
+                } else {
+                    self.begin_kill_repton(audio);
+                }
+            }
+
+            GameMode::Dying { step, wait_vsyncs } => {
+                if wait_vsyncs > 0 {
+                    self.mode = GameMode::Dying {
+                        step,
+                        wait_vsyncs: wait_vsyncs - 1,
+                    };
+                } else {
+                    match step {
+                        0 => {
+                            self.repton_pose = 15; // Small explosion
+                            self.draw_repton();
+                            self.mode = GameMode::Dying {
+                                step: 1,
+                                wait_vsyncs: 6, // 120ms
+                            };
+                        }
+                        1 => {
+                            self.repton_pose = 14; // Medium explosion
+                            self.draw_repton();
+                            self.mode = GameMode::Dying {
+                                step: 2,
+                                wait_vsyncs: 6,
+                            };
+                        }
+                        2 => {
+                            self.repton_pose = 13; // Big explosion
+                            self.draw_repton();
+                            self.mode = GameMode::Dying {
+                                step: 3,
+                                wait_vsyncs: 6,
+                            };
+                        }
+                        3 => {
+                            self.repton_pose = 14; // Medium explosion
+                            self.draw_repton();
+                            self.mode = GameMode::Dying {
+                                step: 4,
+                                wait_vsyncs: 6,
+                            };
+                        }
+                        4 => {
+                            self.repton_pose = 15; // Small explosion
+                            self.draw_repton();
+                            self.mode = GameMode::Dying {
+                                step: 5,
+                                wait_vsyncs: 6,
+                            };
+                        }
+                        5 => {
+                            self.screen.blank_sprite_4x4(14, 14);
+                            self.mode = GameMode::Dying {
+                                step: 6,
+                                wait_vsyncs: 24, // 480ms
+                            };
+                        }
+                        _ => {
+                            // Clear Repton's cell and decrement lives
+                            self.check_repton_pickup(OBJ_EMPTY, audio);
+                            self.lives -= 1;
+                            if self.lives < 0 {
+                                self.update_hi_score();
+                                let lowest = self
+                                    .high_scores
+                                    .iter()
+                                    .map(|e| e.score)
+                                    .min()
+                                    .unwrap_or(0);
+                                if self.score >= lowest {
+                                    self.begin_dissolve(DissolveTarget::HighScoreEntry);
+                                } else {
+                                    self.render_high_score_table();
+                                    self.mode = GameMode::HighScoreTable;
+                                }
+                            } else {
+                                self.reset_life_state();
+                                self.begin_dissolve(DissolveTarget::Status);
+                            }
+                        }
+                    }
+                }
+            }
+
+            GameMode::MiniMap => {
+                if input.space_pressed || input.map_pressed || input.return_pressed {
+                    self.render_status_screen();
+                    self.mode = GameMode::Status;
+                }
+            }
+
+            GameMode::PasswordEntry | GameMode::HighScoreEntry => {}
+
+            GameMode::PasswordFeedback {
+                matched,
+                wait_vsyncs,
+            } => {
+                if wait_vsyncs > 1 {
+                    self.mode = GameMode::PasswordFeedback {
+                        matched,
+                        wait_vsyncs: wait_vsyncs - 1,
+                    };
+                } else if matched {
+                    self.start_or_resume_from_status(audio);
+                } else {
+                    self.start_fresh_game(true);
+                }
+            }
+
+            GameMode::HighScoreTable => {
+                if input.space_pressed {
+                    self.start_fresh_game(false);
+                }
+            }
+
+            GameMode::Completed => {
+                if input.space_pressed {
+                    self.level = 0;
+                    self.load_level(0);
+                    self.reset_life_state();
+                    self.render_status_screen();
+                    self.mode = GameMode::Status;
+                }
+            }
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Game lifecycle helpers
+    // -------------------------------------------------------------------------
+
+    fn start_or_resume_from_status(&mut self, audio: &BbcAudio) {
+        if self.is_new_game_unstarted() {
+            if self.sound_on {
+                self.mode = GameMode::IntroMusic {
+                    note_idx: 0,
+                    wait_vsyncs: 0,
+                };
+            } else {
+                self.begin_dissolve(DissolveTarget::LevelDraw);
+            }
+        } else {
+            let _ = audio;
+            self.begin_dissolve(DissolveTarget::LevelDraw);
+        }
+    }
+
+    fn restart_game(&mut self) {
+        self.restart_hides_hs = true;
+        self.level = 0;
+        self.started_on_level = 0;
+        self.start_fresh_game(true);
+    }
+
+    fn start_fresh_game(&mut self, hide_hs: bool) {
+        self.restart_hides_hs = hide_hs;
+        self.lives = 3;
+        self.score = 0;
+        self.load_level(self.level);
+        self.reset_life_state();
+        self.render_status_screen();
+        self.mode = GameMode::Status;
+    }
+
+    fn reset_life_state(&mut self) {
+        self.repton_pose = 10; // Standing
+        self.main_loop_counter = 0;
+        self.idle_counter = 0;
+        self.time_left = 6000;
+        self.view_x = 2;
+        self.view_y = 2;
+        self.vert_dir = 0;
+        self.horiz_dir = 0;
+        self.music_enabled = false;
+    }
+
+    fn load_level(&mut self, level: usize) {
+        let lvl = level % 12;
+        self.level = lvl;
+        self.diamonds_left = 0;
+        for i in 0..1024usize {
+            let global_obj = lvl * 1024 + i;
+            let bit0 = global_obj * 5;
+            let mut obj = 0u8;
+            for b in 0..5usize {
+                let bit_pos = bit0 + b;
+                let byte = ENCODED_MAPS[bit_pos >> 3];
+                let bit = (byte >> (bit_pos & 7)) & 1;
+                obj |= bit << b;
+            }
+            self.map[i] = obj;
+            if obj == OBJ_DIAMOND || obj == OBJ_SAFE {
+                self.diamonds_left += 1;
+            }
+        }
+        self.monsters = [Monster::default(); 4];
+    }
+
+    fn begin_dissolve(&mut self, target: DissolveTarget) {
+        self.music_enabled = false;
+        self.screen.set_level_palette(SCREEN_COLOURS[self.level]);
+        self.mode = GameMode::Dissolve {
+            passes_left: 14,
+            target,
+        };
+    }
+
+    fn begin_kill_repton(&mut self, audio: &BbcAudio) {
+        self.music_enabled = false;
+        if self.sound_on {
+            audio.sound(0x10, -15, 6, 2); // Crunch sound
+        }
+        self.screen.palette[0] = 0; // Restore black background if flashing
+        self.mode = GameMode::Dying {
+            step: 0,
+            wait_vsyncs: 6, // 120ms before small explosion
+        };
+    }
+
+    fn update_hi_score(&mut self) {
+        if self.score > self.hi_score {
+            self.hi_score = self.score;
+        }
+    }
+
+    fn add_score(&mut self, pts: u32) {
+        self.score = (self.score + pts).min(999_999);
+        self.update_hi_score();
+    }
+
+    fn next_rand(&mut self) -> u8 {
+        self.rng = self.rng.wrapping_mul(1664525).wrapping_add(1013904223);
+        (self.rng >> 24) as u8
+    }
+
+    // -------------------------------------------------------------------------
+    // Map & tile lookups
+    // -------------------------------------------------------------------------
+
+    #[inline]
+    fn get_object(&self, x: usize, y: usize) -> u8 {
+        if x >= 32 || y >= 32 {
+            OBJ_OFFSCREEN_SOLID
+        } else {
+            self.map[y * 32 + x]
+        }
+    }
+
+    #[inline]
+    fn set_object(&mut self, x: usize, y: usize, val: u8) {
+        if x < 32 && y < 32 {
+            self.map[y * 32 + x] = val;
+        }
+    }
+
+    /// Look up the tile ID at 128×128 tile coordinate `(tx, ty)` (`fn_lookup_screen_tile_for_xpos_ypos`).
+    fn lookup_tile(&self, tx: u8, ty: u8) -> u8 {
+        if tx >= 128 || ty >= 128 {
+            return OFFSCREEN_TILE;
+        }
+        let ox = (tx >> 2) as usize;
+        let oy = (ty >> 2) as usize;
+        let obj = self.map[oy * 32 + ox];
+        if obj >= 32 {
+            return 0x73; // Blank tile (e.g. if Repton marker $FF)
+        }
+        let px = (tx & 3) as usize;
+        let py = (ty & 3) as usize;
+        OBJECT_TILES[(obj as usize) * 16 + py * 4 + px]
+    }
+
+    fn draw_repton(&mut self) {
+        let offset = REPTON_POSE_OFFSETS[self.repton_pose & 15];
+        self.screen.draw_sprite_4x4(14, 14, offset);
+    }
+
+    /// Convert world tile coords `(tx, ty)` to screen coords relative to `(view_x, view_y)`.
+    #[inline]
+    fn world_to_screen(&self, tx: u8, ty: u8) -> (isize, isize) {
+        let sx = (tx.wrapping_sub(self.view_x) as i8) as isize;
+        let sy = (ty.wrapping_sub(self.view_y) as i8) as isize;
+        (sx, sy)
+    }
+
+    fn draw_world_sprite(&mut self, tx: u8, ty: u8, sprite_offset: usize) {
+        let (sx, sy) = self.world_to_screen(tx, ty);
+        self.screen.draw_sprite_4x4(sx, sy, sprite_offset);
+    }
+
+    fn blank_world_sprite(&mut self, tx: u8, ty: u8) {
+        let (sx, sy) = self.world_to_screen(tx, ty);
+        self.screen.blank_sprite_4x4(sx, sy);
+    }
+
+    fn draw_world_object_tiles(&mut self, ox: usize, oy: usize) {
+        let tx0 = (ox * 4) as u8;
+        let ty0 = (oy * 4) as u8;
+        for dy in 0..4u8 {
+            for dx in 0..4u8 {
+                let tx = tx0.wrapping_add(dx);
+                let ty = ty0.wrapping_add(dy);
+                let (sx, sy) = self.world_to_screen(tx, ty);
+                if (0..32).contains(&sx) && (0..32).contains(&sy) {
+                    let tile = self.lookup_tile(tx, ty);
+                    self.screen.draw_tile(sx as usize, sy as usize, tile);
+                }
+            }
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Core Gameplay Step (main_game_loop)
+    // -------------------------------------------------------------------------
+
+    fn step_gameplay(&mut self, input: &InputState, audio: &BbcAudio) {
+        // 1. Only read new movement direction when aligned to a 4x4 object boundary
+        if ((self.view_x.wrapping_add(2)) & 3) == 0 && ((self.view_y.wrapping_add(2)) & 3) == 0 {
+            self.check_repton_movement_input(input);
+        }
+
+        // 2. Move Repton vertically or horizontally (1 tile = 1/4 square per tick)
+        if self.vert_dir > 0 {
+            self.move_repton_up();
+        } else if self.vert_dir < 0 {
+            self.move_repton_down();
+        }
+
+        if self.horiz_dir < 0 {
+            self.move_repton_left();
+        } else if self.horiz_dir > 0 {
+            self.move_repton_right();
+        }
+
+        // 3. Update Repton animation pose
+        if self.vert_dir != 0 {
+            self.repton_pose = ((self.view_y >> 2) & 1) as usize;
+        }
+        if self.horiz_dir != 0 {
+            let idx = ((self.view_x >> 1) & 7) as usize;
+            self.repton_pose = if self.horiz_dir < 0 {
+                REPTON_MOVING_LEFT_SPRITES[idx]
+            } else {
+                REPTON_MOVING_RIGHT_SPRITES[idx]
+            };
+        }
+
+        // Idle animation after 127 ticks without movement
+        if self.vert_dir != 0 || self.horiz_dir != 0 {
+            self.idle_counter = 0;
+        } else if self.idle_counter >= 128 {
+            let idx = ((self.main_loop_counter >> 4) & 3) as usize;
+            self.repton_pose = REPTON_STANDING_IDLE_SPRITES[idx];
+            self.draw_repton();
+        } else {
+            self.idle_counter = self.idle_counter.wrapping_add(1);
+        }
+
+        // 4. Pick up diamonds/earth/keys and mark Repton's cell(s) with $FF for rock collision
+        self.check_repton_pickup(OBJ_REPTON_MARKER, audio);
+
+        // 5. Update falling/rolling rocks & eggs
+        let died = self.update_rocks_and_eggs(audio);
+        if died {
+            return;
+        }
+
+        // 6. Clear Repton's cell(s) back to empty ($1F)
+        self.check_repton_pickup(OBJ_EMPTY, audio);
+
+        // 7. Check for screen completion (0 diamonds left & grid-aligned)
+        if self.diamonds_left == 0
+            && ((self.view_y.wrapping_add(2)) & 3) == 0
+            && ((self.view_x.wrapping_add(2)) & 3) == 0
+        {
+            self.music_enabled = false;
+            audio.flush_all();
+            self.level += 1;
+            if self.level >= 12 {
+                self.render_completed_screen();
+                self.mode = GameMode::Completed;
+            } else {
+                self.load_level(self.level);
+                self.reset_life_state();
+                self.begin_dissolve(DissolveTarget::Status);
+            }
+            return;
+        }
+
+        // 8. Update all monsters (cracking eggs, standing, chasing, collision with Repton/rocks)
+        let died_monster = self.update_all_monsters(audio);
+        if died_monster {
+            return;
+        }
+
+        // 9. Decrement time remaining & check nearly-out-of-time warning
+        if self.time_left > 0 {
+            self.time_left -= 1;
+            if self.time_left == 0 {
+                self.music_enabled = false;
+                audio.flush_all();
+                self.screen.palette[0] = 0;
+                self.screen.colour_mask = 0xF0;
+                self.screen.write_str(9, 19, " Out of time. ");
+                self.mode = GameMode::OutOfTime { wait_vsyncs: 80 }; // 1.6s
+                return;
+            }
+        }
+
+        if self.time_left < 300 {
+            if (self.music_note_idx & 3) == 0 {
+                self.screen.palette[0] = 7; // White flash
+                if self.sound_on {
+                    audio.sound(0x10, -15, 10, 1);
+                }
+            } else {
+                self.screen.palette[0] = 0; // Black
+            }
+        } else {
+            self.screen.palette[0] = 0;
+        }
+
+        self.main_loop_counter = self.main_loop_counter.wrapping_add(1);
+    }
+
+    fn check_repton_movement_input(&mut self, input: &InputState) {
+        self.vert_dir = 0;
+        self.horiz_dir = 0;
+
+        // Check Up
+        let up_x = (self.view_x.wrapping_add(14) >> 2) as usize;
+        let up_y = (self.view_y.wrapping_add(13) >> 2) as usize;
+        let up_obj = self.get_object(up_x, up_y);
+        if up_obj >= OBJ_EARTH_1 && up_obj != OBJ_EGG && up_obj != OBJ_ROCK && input.up {
+            self.vert_dir += 1;
+        }
+
+        // Check Down
+        let dn_x = (self.view_x.wrapping_add(14) >> 2) as usize;
+        let dn_y = (self.view_y.wrapping_add(18) >> 2) as usize;
+        let dn_obj = self.get_object(dn_x, dn_y);
+        if dn_obj >= OBJ_EARTH_1 && dn_obj != OBJ_EGG && dn_obj != OBJ_ROCK && input.down {
+            self.vert_dir -= 1;
+        }
+
+        // Check Left / Right (pushing check happens in move_repton_left/right)
+        if input.left {
+            self.horiz_dir -= 1;
+        }
+        if input.right {
+            self.horiz_dir += 1;
+        }
+
+        // Vertical takes priority over horizontal (exact match to original)
+        if self.vert_dir != 0 {
+            self.horiz_dir = 0;
+        }
+    }
+
+    fn move_repton_down(&mut self) {
+        self.screen.blank_sprite_4x4(14, 14);
+        self.view_y = self.view_y.wrapping_add(1);
+        self.screen.scroll(256);
+        self.draw_repton();
+        let bottom_ty = self.view_y.wrapping_add(31);
+        for col in 0..32usize {
+            let tx = self.view_x.wrapping_add(col as u8);
+            let tile = self.lookup_tile(tx, bottom_ty);
+            self.screen.draw_tile(col, 31, tile);
+        }
+    }
+
+    fn move_repton_up(&mut self) {
+        self.screen.blank_sprite_4x4(14, 14);
+        self.view_y = self.view_y.wrapping_sub(1);
+        self.screen.scroll(-256);
+        self.draw_repton();
+        let top_ty = self.view_y;
+        for col in 0..32usize {
+            let tx = self.view_x.wrapping_add(col as u8);
+            let tile = self.lookup_tile(tx, top_ty);
+            self.screen.draw_tile(col, 0, tile);
+        }
+    }
+
+    fn move_repton_left(&mut self) {
+        let p1_x = (self.view_x.wrapping_add(13) >> 2) as usize;
+        let p1_y = (self.view_y.wrapping_add(14) >> 2) as usize;
+        let p1_obj = self.get_object(p1_x, p1_y);
+
+        if p1_obj < OBJ_EARTH_1 {
+            return; // Solid wall/safe
+        }
+        if p1_obj == OBJ_EGG || p1_obj == OBJ_ROCK {
+            // Check P2 (two objects to the left)
+            let p2_x = (self.view_x.wrapping_add(9) >> 2) as usize;
+            let p2_obj = self.get_object(p2_x, p1_y);
+            if p2_obj != OBJ_EMPTY {
+                return;
+            }
+            // Push rock or egg left
+            self.set_object(p2_x, p1_y, p1_obj);
+            self.set_object(p1_x, p1_y, OBJ_EMPTY);
+            self.blank_world_sprite(self.view_x.wrapping_add(10), self.view_y.wrapping_add(14));
+            let sprite = if p1_obj == OBJ_ROCK {
+                SPRITE_OFFSET_ROCK
+            } else {
+                SPRITE_OFFSET_EGG
+            };
+            self.draw_world_sprite(
+                self.view_x.wrapping_add(6),
+                self.view_y.wrapping_add(14),
+                sprite,
+            );
+        }
+
+        self.screen.blank_sprite_4x4(14, 14);
+        self.view_x = self.view_x.wrapping_sub(1);
+        self.screen.scroll(-8);
+        self.draw_repton();
+        let left_tx = self.view_x;
+        for row in 0..32usize {
+            let ty = self.view_y.wrapping_add(row as u8);
+            let tile = self.lookup_tile(left_tx, ty);
+            self.screen.draw_tile(0, row, tile);
+        }
+    }
+
+    fn move_repton_right(&mut self) {
+        let p1_x = (self.view_x.wrapping_add(18) >> 2) as usize;
+        let p1_y = (self.view_y.wrapping_add(14) >> 2) as usize;
+        let p1_obj = self.get_object(p1_x, p1_y);
+
+        if p1_obj < OBJ_EARTH_1 {
+            return;
+        }
+        if p1_obj == OBJ_EGG || p1_obj == OBJ_ROCK {
+            let p2_x = (self.view_x.wrapping_add(22) >> 2) as usize;
+            let p2_obj = self.get_object(p2_x, p1_y);
+            if p2_obj != OBJ_EMPTY {
+                return;
+            }
+            self.set_object(p2_x, p1_y, p1_obj);
+            self.set_object(p1_x, p1_y, OBJ_EMPTY);
+            self.blank_world_sprite(self.view_x.wrapping_add(18), self.view_y.wrapping_add(14));
+            let sprite = if p1_obj == OBJ_ROCK {
+                SPRITE_OFFSET_ROCK
+            } else {
+                SPRITE_OFFSET_EGG
+            };
+            self.draw_world_sprite(
+                self.view_x.wrapping_add(22),
+                self.view_y.wrapping_add(14),
+                sprite,
+            );
+        }
+
+        self.screen.blank_sprite_4x4(14, 14);
+        self.view_x = self.view_x.wrapping_add(1);
+        self.screen.scroll(8);
+        self.draw_repton();
+        let right_tx = self.view_x.wrapping_add(31);
+        for row in 0..32usize {
+            let ty = self.view_y.wrapping_add(row as u8);
+            let tile = self.lookup_tile(right_tx, ty);
+            self.screen.draw_tile(31, row, tile);
+        }
+    }
+
+    fn check_repton_pickup(&mut self, write_val: u8, audio: &BbcAudio) {
+        let corners = [
+            (self.view_x.wrapping_add(14), self.view_y.wrapping_add(14)),
+            (self.view_x.wrapping_add(14), self.view_y.wrapping_add(17)),
+            (self.view_x.wrapping_add(17), self.view_y.wrapping_add(14)),
+        ];
+        for (tx, ty) in corners {
+            let ox = (tx >> 2) as usize;
+            let oy = (ty >> 2) as usize;
+            if ox >= 32 || oy >= 32 {
+                continue;
+            }
+            let obj = self.map[oy * 32 + ox];
+            if obj == OBJ_DIAMOND {
+                if self.diamonds_left > 0 {
+                    self.diamonds_left -= 1;
+                }
+                self.add_score(50);
+                if self.sound_on {
+                    audio.sound(0x13, 1, 200, 1);
+                }
+            }
+            if (OBJ_EARTH_1..=OBJ_EARTH_3).contains(&obj) {
+                self.add_score(1);
+            }
+            if obj == OBJ_KEY {
+                self.unlock_all_safes();
+            }
+            self.map[oy * 32 + ox] = write_val;
+        }
+    }
+
+    fn unlock_all_safes(&mut self) {
+        for y in (0..32usize).rev() {
+            for x in (0..32usize).rev() {
+                if self.map[y * 32 + x] == OBJ_SAFE {
+                    self.map[y * 32 + x] = OBJ_DIAMOND;
+                    self.draw_world_object_tiles(x, y);
+                }
+            }
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Rock & Egg falling / rolling physics
+    // -------------------------------------------------------------------------
+
+    fn play_drop_sound(&self, y: usize, audio: &BbcAudio) {
+        if self.sound_on {
+            let amp = (y as i16 / 4) - 15;
+            audio.sound(0x10, amp.clamp(-15, -1), 4, 2);
+        }
+    }
+
+    /// Returns true if Repton was killed by a falling/rolling rock or egg.
+    fn update_rocks_and_eggs(&mut self, audio: &BbcAudio) -> bool {
+        for y in (0..=30usize).rev() {
+            for x in (0..=31usize).rev() {
+                let obj = self.map[y * 32 + x];
+                if obj != OBJ_EGG && obj != OBJ_ROCK {
+                    continue;
+                }
+
+                let below = self.map[(y + 1) * 32 + x];
+                if below == OBJ_EMPTY {
+                    // Drop straight down
+                    self.map[y * 32 + x] = OBJ_EMPTY;
+                    self.map[(y + 1) * 32 + x] = obj;
+                    self.play_drop_sound(y, audio);
+                    self.blank_world_sprite((x * 4) as u8, (y * 4) as u8);
+                    let sprite = if obj == OBJ_ROCK {
+                        SPRITE_OFFSET_ROCK
+                    } else {
+                        SPRITE_OFFSET_EGG
+                    };
+                    self.draw_world_sprite((x * 4) as u8, ((y + 1) * 4) as u8, sprite);
+
+                    // Check if Repton is 2 rows below
+                    let two_below = if y + 2 < 32 {
+                        self.map[(y + 2) * 32 + x]
+                    } else {
+                        OBJ_OFFSCREEN_SOLID
+                    };
+                    if two_below == OBJ_REPTON_MARKER {
+                        self.begin_kill_repton(audio);
+                        return true;
+                    }
+                    // If egg hits solid ground (two_below != empty), crack it!
+                    if obj == OBJ_EGG && two_below != OBJ_EMPTY {
+                        self.crack_egg(x, y + 1);
+                    }
+                } else {
+                    // Check rolling off rounded objects/rocks/eggs/diamonds/ovals
+                    let (can_left, can_right) = match below {
+                        OBJ_DIAMOND | OBJ_ROCK | OBJ_EGG | OBJ_HORIZ_OVALS => (true, true),
+                        OBJ_TL_ROUND_BRICK | OBJ_TL_ROUND_SOLID => (true, false),
+                        OBJ_TR_ROUND_BRICK | OBJ_TR_ROUND_SOLID => (false, true),
+                        _ => (false, false),
+                    };
+
+                    let mut rolled = false;
+                    if can_left
+                        && x > 0
+                        && self.map[y * 32 + (x - 1)] == OBJ_EMPTY
+                        && self.map[(y + 1) * 32 + (x - 1)] == OBJ_EMPTY
+                    {
+                        self.map[y * 32 + x] = OBJ_EMPTY;
+                        self.map[(y + 1) * 32 + (x - 1)] = obj;
+                        self.play_drop_sound(y, audio);
+                        self.blank_world_sprite((x * 4) as u8, (y * 4) as u8);
+                        let sprite = if obj == OBJ_ROCK {
+                            SPRITE_OFFSET_ROCK
+                        } else {
+                            SPRITE_OFFSET_EGG
+                        };
+                        self.draw_world_sprite(((x - 1) * 4) as u8, ((y + 1) * 4) as u8, sprite);
+                        let under_dest = if y + 2 < 32 {
+                            self.map[(y + 2) * 32 + (x - 1)]
+                        } else {
+                            OBJ_OFFSCREEN_SOLID
+                        };
+                        if under_dest == OBJ_REPTON_MARKER {
+                            self.begin_kill_repton(audio);
+                            return true;
+                        }
+                        if obj == OBJ_EGG && under_dest != OBJ_EMPTY {
+                            self.crack_egg(x - 1, y + 1);
+                        }
+                        rolled = true;
+                    }
+
+                    if !rolled
+                        && can_right
+                        && x < 31
+                        && self.map[y * 32 + (x + 1)] == OBJ_EMPTY
+                        && self.map[(y + 1) * 32 + (x + 1)] == OBJ_EMPTY
+                    {
+                        self.map[y * 32 + x] = OBJ_EMPTY;
+                        self.map[(y + 1) * 32 + (x + 1)] = obj;
+                        self.play_drop_sound(y, audio);
+                        self.blank_world_sprite((x * 4) as u8, (y * 4) as u8);
+                        let sprite = if obj == OBJ_ROCK {
+                            SPRITE_OFFSET_ROCK
+                        } else {
+                            SPRITE_OFFSET_EGG
+                        };
+                        self.draw_world_sprite(((x + 1) * 4) as u8, ((y + 1) * 4) as u8, sprite);
+                        let under_dest = if y + 2 < 32 {
+                            self.map[(y + 2) * 32 + (x + 1)]
+                        } else {
+                            OBJ_OFFSCREEN_SOLID
+                        };
+                        if under_dest == OBJ_REPTON_MARKER {
+                            self.begin_kill_repton(audio);
+                            return true;
+                        }
+                        if obj == OBJ_EGG && under_dest != OBJ_EMPTY {
+                            self.crack_egg(x + 1, y + 1);
+                        }
+                    }
+                }
+            }
+        }
+        false
+    }
+
+    // -------------------------------------------------------------------------
+    // Monsters (Egg hatching, chasing, crushing, Repton collision)
+    // -------------------------------------------------------------------------
+
+    fn crack_egg(&mut self, ox: usize, oy: usize) {
+        self.set_object(ox, oy, OBJ_EMPTY);
+        for m in self.monsters.iter_mut() {
+            if !m.active {
+                m.active = true;
+                m.xpos = (ox * 4) as u8;
+                m.ypos = (oy * 4) as u8;
+                m.dx = 0;
+                m.dy = 0;
+                m.wait_counter = 0;
+                break;
+            }
+        }
+    }
+
+    fn draw_all_monsters(&mut self) {
+        let monster_sprite = if (self.main_loop_counter & 0x08) != 0 {
+            SPRITE_OFFSET_MONSTER_RIGHT
+        } else {
+            SPRITE_OFFSET_MONSTER_LEFT
+        };
+        let copy = self.monsters;
+        for m in copy {
+            if !m.active {
+                continue;
+            }
+            let sprite = if m.wait_counter < 64 {
+                SPRITE_OFFSET_CRACKED_EGG
+            } else if m.wait_counter < 128 {
+                SPRITE_OFFSET_MONSTER_STANDING
+            } else {
+                monster_sprite
+            };
+            self.draw_world_sprite(m.xpos, m.ypos, sprite);
+        }
+    }
+
+    /// Returns true if a monster killed Repton.
+    fn update_all_monsters(&mut self, audio: &BbcAudio) -> bool {
+        let rep_x = self.view_x.wrapping_add(15);
+        let rep_y = self.view_y.wrapping_add(15);
+
+        for i in 0..4usize {
+            if !self.monsters[i].active {
+                continue;
+            }
+
+            // 1. Check monster-Repton overlap (`fn_check_monster_collision`)
+            let mx = self.monsters[i].xpos;
+            let my = self.monsters[i].ypos;
+            if mx.wrapping_add(4) >= rep_x
+                && my.wrapping_add(4) >= rep_y
+                && rep_x.wrapping_add(2) >= mx
+                && rep_y.wrapping_add(2) >= my
+                && (mx as i16 - rep_x as i16).abs() <= 4
+                && (my as i16 - rep_y as i16).abs() <= 4
+            {
+                self.begin_kill_repton(audio);
+                return true;
+            }
+
+            // 2. Egg crack / standing countdown
+            if self.monsters[i].wait_counter < 128 {
+                self.monsters[i].wait_counter = self.monsters[i].wait_counter.saturating_add(3);
+                let sprite = if self.monsters[i].wait_counter < 64 {
+                    SPRITE_OFFSET_CRACKED_EGG
+                } else {
+                    SPRITE_OFFSET_MONSTER_STANDING
+                };
+                self.draw_world_sprite(mx, my, sprite);
+                self.check_monster_crushed(i, audio);
+                continue;
+            }
+
+            // 3. Decide new direction when aligned to 4x4 grid
+            if (mx & 3) == 0 && (my & 3) == 0 {
+                self.choose_monster_direction(i);
+            }
+
+            // 4. Blank old position, move 1 tile, draw new position
+            self.blank_world_sprite(mx, my);
+            let nx = (mx as i16 + self.monsters[i].dx as i16).clamp(0, 124) as u8;
+            let ny = (my as i16 + self.monsters[i].dy as i16).clamp(0, 124) as u8;
+            self.monsters[i].xpos = nx;
+            self.monsters[i].ypos = ny;
+
+            let sprite = if (self.main_loop_counter & 0x08) != 0 {
+                SPRITE_OFFSET_MONSTER_RIGHT
+            } else {
+                SPRITE_OFFSET_MONSTER_LEFT
+            };
+            self.draw_world_sprite(nx, ny, sprite);
+
+            // 5. Check if crushed by a rock
+            self.check_monster_crushed(i, audio);
+        }
+        false
+    }
+
+    fn choose_monster_direction(&mut self, i: usize) {
+        self.monsters[i].dx = 0;
+        self.monsters[i].dy = 0;
+        let mx = self.monsters[i].xpos;
+        let my = self.monsters[i].ypos;
+        let rep_x = self.view_x.wrapping_add(14);
+        let rep_y = self.view_y.wrapping_add(14);
+
+        let try_horiz = (self.next_rand() & 1) != 0 && mx != rep_x;
+        if try_horiz {
+            if rep_x < mx {
+                // Try moving left
+                let ox = (mx.wrapping_sub(1) >> 2) as usize;
+                let oy = (my >> 2) as usize;
+                if self.get_object(ox, oy) == OBJ_EMPTY {
+                    self.monsters[i].dx = -1;
+                }
+            } else {
+                // Try moving right
+                let ox = (mx.wrapping_add(4) >> 2) as usize;
+                let oy = (my >> 2) as usize;
+                if self.get_object(ox, oy) == OBJ_EMPTY {
+                    self.monsters[i].dx = 1;
+                }
+            }
+        } else if rep_y >= my {
+            // Try moving down
+            let ox = (mx >> 2) as usize;
+            let oy = (my.wrapping_add(4) >> 2) as usize;
+            if self.get_object(ox, oy) == OBJ_EMPTY {
+                self.monsters[i].dy = 1;
+            }
+        } else {
+            // Try moving up
+            let ox = (mx >> 2) as usize;
+            let oy = (my.wrapping_sub(1) >> 2) as usize;
+            if self.get_object(ox, oy) == OBJ_EMPTY {
+                self.monsters[i].dy = -1;
+            }
+        }
+    }
+
+    fn check_monster_crushed(&mut self, i: usize, audio: &BbcAudio) {
+        let mx = self.monsters[i].xpos;
+        let my = self.monsters[i].ypos;
+        let checks = [
+            ((mx >> 2) as usize, (my >> 2) as usize),
+            ((mx >> 2) as usize, (my.wrapping_add(3) >> 2) as usize),
+            ((mx.wrapping_add(3) >> 2) as usize, (my >> 2) as usize),
+            (
+                (mx.wrapping_add(3) >> 2) as usize,
+                (my.wrapping_add(3) >> 2) as usize,
+            ),
+        ];
+        for (ox, oy) in checks {
+            if self.get_object(ox, oy) == OBJ_ROCK {
+                self.blank_world_sprite(mx, my);
+                if self.sound_on {
+                    audio.sound(0x10, 1, 1, 1);
+                }
+                self.draw_world_sprite((ox * 4) as u8, (oy * 4) as u8, SPRITE_OFFSET_ROCK);
+                self.monsters[i].active = false;
+                return;
+            }
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Screen Rendering (Status, Mini-Map, Password, High Scores, Completed)
+    // -------------------------------------------------------------------------
+
+    fn render_status_screen(&mut self) {
+        self.update_hi_score();
+        self.screen.clear();
+        self.screen.reset_default_palette();
+        self.screen.draw_repton_logo(1);
+
+        self.screen.colour_mask = 0x0F;
+        self.screen.write_bytes(5, 8, b"By\x82 Superior Software");
+        self.screen.write_bytes(11, 10, b"\x83Score :");
+        self.screen.write_bytes(8, 12, b"Hi-score :");
+        self.screen.write_bytes(12, 14, b"Time :");
+        self.screen.write_bytes(11, 16, b"Lives :");
+        self.screen.write_bytes(8, 18, b"Diamonds :");
+        self.screen.write_bytes(10, 20, b"Screen :       \x83(M-Map)");
+        self.screen.write_bytes(11, 22, b"Sound :       \x83(S/Q)");
+        self.screen.write_bytes(11, 24, b"Music :       (D/W)");
+        self.screen.write_bytes(8, 26, b"Password :");
+
+        self.screen
+            .write_bytes(2, 28, b"\x81Press\x82 ESCAPE\x81 to kill yourself");
+        self.screen
+            .write_bytes(2, 29, b"\x81Press\x82 RETURN\x81 to get back here");
+        self.screen
+            .write_bytes(2, 30, b"\x81Press\x82 SPACE \x81 to play game");
+
+        if self.is_new_game_unstarted() {
+            self.screen
+                .write_bytes(2, 31, b"\x81Press \x82P \x81to enter password");
+        } else {
+            self.screen
+                .write_bytes(2, 31, b"\x81Press \x82R \x81to restart    ");
+        }
+
+        // Values (in logical colour 3 = Green, matching original mask left after text_press_space?
+        // Wait: in original, mask after text_press_space is $81 (Red), let's check: actually $81=Red,
+        // wait: text_score sets $83 (Green) for labels, then text_press_space ends with $81 (Red)!
+        // Let's use Yellow ($F0) or Green ($FF) — in original, score values are written with mask $0F (Red)
+        // Wait: let's check line 5265: after text_press_space, mask is $0F (Red) so numbers are Red!
+        self.screen.colour_mask = 0x0F;
+        self.screen.write_number(19, 10, self.score);
+        self.screen.write_number(19, 12, self.hi_score);
+        self.screen.write_number(19, 14, self.time_left);
+        self.screen.write_number(19, 16, (self.lives + 1).max(0) as u32);
+
+        if self.diamonds_left >= 10 {
+            self.screen.write_str(19, 18, "Plenty!");
+        } else {
+            self.screen.write_str(19, 18, &format!("{}", self.diamonds_left));
+        }
+
+        let screen_ch = (b'A' + (self.level as u8)) as char;
+        self.screen.write_str(19, 20, &format!("{}", screen_ch));
+
+        self.update_status_sound_music();
+    }
+
+    fn update_status_sound_music(&mut self) {
+        self.screen.colour_mask = 0x0F;
+        self.screen
+            .write_str(19, 22, if self.sound_on { "On " } else { "Off" });
+        self.screen
+            .write_str(19, 24, if self.music_on { "On " } else { "Off" });
+        self.screen.write_str(19, 26, PASSWORDS[self.level % 12]);
+    }
+
+    fn render_minimap(&mut self) {
+        self.screen.clear();
+        self.screen.set_minimap_palette();
+        for y in 0..32usize {
+            for x in 0..32usize {
+                let obj = self.map[y * 32 + x] as usize;
+                let tile = MINIMAP_CHARS[obj.min(31)];
+                self.screen.draw_tile(x, y, tile);
+            }
+        }
+    }
+
+    fn enter_password_screen(&mut self) {
+        self.text_buf.clear();
+        self.screen.clear();
+        self.screen.reset_default_palette();
+        self.screen.colour_mask = 0xF0;
+        self.screen.write_str(7, 4, "Enter password:");
+        self.screen.colour_mask = 0xFF;
+        self.screen.write_str(3, 6, "&");
+        self.screen.write_str(26, 6, "&");
+        self.mode = GameMode::PasswordEntry;
+    }
+
+    fn render_high_score_entry(&mut self) {
+        self.text_buf.clear();
+        self.screen.clear();
+        self.screen.reset_default_palette();
+        self.screen.draw_repton_logo(3);
+        self.screen.colour_mask = 0xF0;
+        self.screen
+            .write_bytes(0, 15, b"Congratulations. \x83Enter your name");
+        self.screen.colour_mask = 0xFF;
+        self.screen.write_str(2, 22, "&");
+        self.screen.write_str(25, 22, "&");
+    }
+
+    fn render_high_score_table(&mut self) {
+        self.screen.clear();
+        self.screen.reset_default_palette();
+        self.screen.draw_repton_logo(1);
+        self.screen.colour_mask = 0x0F;
+        self.screen.write_bytes(5, 8, b"By\x82 Superior Software");
+        self.screen
+            .write_bytes(4, 29, b"\x81Press \x82SPACE BAR \x81to play");
+
+        self.screen.colour_mask = 0xF0;
+        for (i, entry) in self.high_scores.iter().take(8).enumerate() {
+            let y = 10 + i * 2;
+            self.screen.write_str(0, y, &format!("{}.", i + 1));
+            self.screen.write_number(3, y, entry.score);
+            let truncated: String = entry.name.chars().take(22).collect();
+            self.screen.write_str(10, y, &truncated);
+        }
+
+        self.screen.write_str(8, 26, "Last Score : ");
+        self.screen.write_number(21, 26, self.score);
+    }
+
+    fn render_completed_screen(&mut self) {
+        self.screen.clear();
+        self.screen.reset_default_palette();
+        self.screen.draw_finished_banner();
+        self.screen.write_bytes(10, 30, b"\x81Press \x82SPACE");
+        if self.started_on_level == 0 {
+            self.screen.write_bytes(0, 16, b"\x81Amazing!  Now try again.");
+        } else {
+            self.screen.write_bytes(
+                0,
+                16,
+                b"\x81Well done.  Now do that from thevery start of screen one.",
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::key_strip::{build_buttons, render_strip, StripAction, NUM_KEYS};
+    use crate::video::{WIN_H, WIN_W};
+
+    #[test]
+    fn screen_a_first_9_objects_match_disassembly() {
+        let g = ReptonGame::new();
+        // From repton2-commented.asm lines 215-222:
+        // Objects 1..8 = 0x16 (Brick), Object 9 = 0x18 (Earth)
+        assert_eq!(&g.map[0..9], &[0x16, 0x16, 0x16, 0x16, 0x16, 0x16, 0x16, 0x16, 0x18]);
+    }
+
+    #[test]
+    fn all_12_screens_decode_valid_maps_with_diamonds() {
+        let mut g = ReptonGame::new();
+        for lvl in 0..12 {
+            g.load_level(lvl);
+            assert!(
+                g.diamonds_left > 0,
+                "Screen {} should have diamonds/safes",
+                lvl
+            );
+            assert!(
+                g.map.iter().all(|&o| o < 32),
+                "Screen {} has out-of-range object id",
+                lvl
+            );
+        }
+    }
+
+    #[test]
+    fn function_key_strip_has_12_keys_and_f12_reserved() {
+        let g = ReptonGame::new();
+        let btns = build_buttons(&g.strip_state());
+        assert_eq!(btns.len(), NUM_KEYS);
+        assert_eq!(NUM_KEYS, 12);
+        assert_eq!(btns[0].key_cap, "F1");
+        assert_eq!(btns[11].key_cap, "F12");
+        assert_eq!(btns[11].action, StripAction::HiResReserved);
+        assert!(!btns[11].enabled);
+    }
+
+    #[test]
+    fn status_screen_and_strip_render_into_framebuffer() {
+        let g = ReptonGame::new();
+        let mut fb = vec![0u32; WIN_W * WIN_H];
+        g.screen.present(&mut fb);
+        render_strip(&mut fb, &g.strip_state(), None, None);
+        let game_lit = fb[..WIN_W * crate::video::GAME_H]
+            .iter()
+            .filter(|&&p| p != 0)
+            .count();
+        let strip_lit = fb[WIN_W * crate::video::GAME_H..]
+            .iter()
+            .filter(|&&p| p != 0)
+            .count();
+        assert!(game_lit > 10_000, "Game screen should render visible pixels");
+        assert!(strip_lit > 10_000, "Function key strip should render visible pixels");
+    }
+
+    #[test]
+    fn key_unlocks_all_safes_to_diamonds() {
+        let mut g = ReptonGame::new();
+        g.map.fill(OBJ_EMPTY);
+        g.map[5 * 32 + 5] = OBJ_SAFE;
+        g.map[10 * 32 + 12] = OBJ_SAFE;
+        g.unlock_all_safes();
+        assert_eq!(g.map[5 * 32 + 5], OBJ_DIAMOND);
+        assert_eq!(g.map[10 * 32 + 12], OBJ_DIAMOND);
+    }
+}

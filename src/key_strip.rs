@@ -1,0 +1,322 @@
+//! Built-in 12-key BBC Micro function key strip rendered in the bottom 64px of the window.
+//!
+//! Styled after the Elite / Revs builds: authentic BBC Micro red function key caps,
+//! dark charcoal bezel, hover & active highlights, mouse clickable and triggered by F1–F12.
+//! All 12 keys (F1–F12) are shown, with F12 reserved for a future Hi-Res toggle.
+
+use crate::video::{GAME_H, STRIP_H, WIN_W};
+
+const BG: u32 = 0x0014_1418;
+const BORDER: u32 = 0x0032_323C;
+const BTN_BG: u32 = 0x0024_242E;
+const BTN_HOVER: u32 = 0x0034_3444;
+const BTN_ACTIVE: u32 = 0x009E_1818;
+const CAP_RED: u32 = 0x00D8_2828;
+const CAP_DIM: u32 = 0x003E_3E4A;
+const TEXT_WHITE: u32 = 0x00EC_ECEC;
+const TEXT_DIM: u32 = 0x0078_7884;
+
+pub const NUM_KEYS: usize = 12;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StripAction {
+    PlaySpace,
+    StatusReturn,
+    ShowMap,
+    Password,
+    ToggleSound,
+    ToggleMusic,
+    KillRepton,
+    Restart,
+    Unused,
+    HiResReserved,
+}
+
+pub struct StripButton {
+    pub key_cap: &'static str,
+    pub label1: &'static str,
+    pub label2: &'static str,
+    pub action: StripAction,
+    pub enabled: bool,
+    pub active_on: bool,
+}
+
+pub struct StripState {
+    pub sound_on: bool,
+    pub music_on: bool,
+    pub in_game: bool,
+    pub on_status: bool,
+    pub can_password: bool,
+    pub can_map: bool,
+    pub on_map: bool,
+}
+
+pub fn build_buttons(st: &StripState) -> [StripButton; NUM_KEYS] {
+    [
+        StripButton {
+            key_cap: "F1",
+            label1: if st.in_game { "Playing" } else { "Play" },
+            label2: "SPACE",
+            action: StripAction::PlaySpace,
+            enabled: !st.in_game,
+            active_on: st.in_game,
+        },
+        StripButton {
+            key_cap: "F2",
+            label1: "Status",
+            label2: "RETURN",
+            action: StripAction::StatusReturn,
+            enabled: st.in_game,
+            active_on: st.on_status,
+        },
+        StripButton {
+            key_cap: "F3",
+            label1: if st.on_map { "Close" } else { "Map" },
+            label2: if st.can_map { "M" } else { "A-H Only" },
+            action: StripAction::ShowMap,
+            enabled: (st.on_status || st.in_game || st.on_map) && st.can_map,
+            active_on: st.on_map,
+        },
+        StripButton {
+            key_cap: "F4",
+            label1: "Password",
+            label2: "P",
+            action: StripAction::Password,
+            enabled: st.can_password,
+            active_on: false,
+        },
+        StripButton {
+            key_cap: "F5",
+            label1: "Sound",
+            label2: if st.sound_on { "On" } else { "Off" },
+            action: StripAction::ToggleSound,
+            enabled: true,
+            active_on: st.sound_on,
+        },
+        StripButton {
+            key_cap: "F6",
+            label1: "Music",
+            label2: if st.music_on { "On" } else { "Off" },
+            action: StripAction::ToggleMusic,
+            enabled: true,
+            active_on: st.music_on && st.sound_on,
+        },
+        StripButton {
+            key_cap: "F7",
+            label1: "Kill",
+            label2: "ESCAPE",
+            action: StripAction::KillRepton,
+            enabled: st.in_game || st.on_status,
+            active_on: false,
+        },
+        StripButton {
+            key_cap: "F8",
+            label1: "Restart",
+            label2: "R",
+            action: StripAction::Restart,
+            enabled: true,
+            active_on: false,
+        },
+        StripButton {
+            key_cap: "F9",
+            label1: "",
+            label2: "",
+            action: StripAction::Unused,
+            enabled: false,
+            active_on: false,
+        },
+        StripButton {
+            key_cap: "F10",
+            label1: "",
+            label2: "",
+            action: StripAction::Unused,
+            enabled: false,
+            active_on: false,
+        },
+        StripButton {
+            key_cap: "F11",
+            label1: "",
+            label2: "",
+            action: StripAction::Unused,
+            enabled: false,
+            active_on: false,
+        },
+        StripButton {
+            key_cap: "F12",
+            label1: "Hi-Res",
+            label2: "(Soon)",
+            action: StripAction::HiResReserved,
+            enabled: false,
+            active_on: false,
+        },
+    ]
+}
+
+pub fn button_at(mx: f32, my: f32) -> Option<usize> {
+    if my < GAME_H as f32 || my >= (GAME_H + STRIP_H) as f32 || mx < 0.0 || mx >= WIN_W as f32 {
+        return None;
+    }
+    let pad = 6usize;
+    let slot_w = (WIN_W - pad * 2) / NUM_KEYS;
+    let idx = ((mx as usize).saturating_sub(pad)) / slot_w.max(1);
+    if idx < NUM_KEYS {
+        Some(idx)
+    } else {
+        None
+    }
+}
+
+pub fn render_strip(
+    buf: &mut [u32],
+    state: &StripState,
+    hover: Option<usize>,
+    pressed: Option<usize>,
+) {
+    let btns = build_buttons(state);
+    fill_rect(buf, 0, GAME_H, WIN_W, STRIP_H, BG);
+    fill_rect(buf, 0, GAME_H, WIN_W, 1, BORDER);
+
+    let pad = 6usize;
+    let slot_w = (WIN_W - pad * 2) / NUM_KEYS;
+
+    for (i, b) in btns.iter().enumerate() {
+        let bx = pad + i * slot_w + 3;
+        let bw = slot_w.saturating_sub(6);
+        let by = GAME_H + 6;
+        let bh = STRIP_H - 12;
+
+        let bg = if Some(i) == pressed || b.active_on {
+            BTN_ACTIVE
+        } else if Some(i) == hover && b.enabled {
+            BTN_HOVER
+        } else {
+            BTN_BG
+        };
+        fill_rect(buf, bx, by, bw, bh, bg);
+        fill_rect(buf, bx, by, bw, 14, if b.enabled { CAP_RED } else { CAP_DIM });
+
+        let cap_fg = if b.enabled { TEXT_WHITE } else { TEXT_DIM };
+        let fg = if b.enabled { TEXT_WHITE } else { TEXT_DIM };
+        let cx = bx + bw / 2;
+        draw_text_centered(buf, b.key_cap, cx, by + 3, cap_fg);
+        if b.label2.is_empty() {
+            if !b.label1.is_empty() {
+                draw_text_centered(buf, b.label1, cx, by + 26, fg);
+            }
+        } else {
+            draw_text_centered(buf, b.label1, cx, by + 20, fg);
+            draw_text_centered(buf, b.label2, cx, by + 33, fg);
+        }
+    }
+}
+
+fn fill_rect(buf: &mut [u32], x0: usize, y0: usize, w: usize, h: usize, color: u32) {
+    let x1 = (x0 + w).min(WIN_W);
+    let y1 = (y0 + h).min(GAME_H + STRIP_H);
+    for y in y0..y1 {
+        let row = &mut buf[y * WIN_W..y * WIN_W + WIN_W];
+        for x in x0..x1 {
+            row[x] = color;
+        }
+    }
+}
+
+fn draw_text_centered(buf: &mut [u32], text: &str, cx: usize, y0: usize, color: u32) {
+    let w = text.len() * 8;
+    let x0 = cx.saturating_sub(w / 2);
+    for (i, ch) in text.bytes().enumerate() {
+        draw_char(buf, ch, x0 + i * 8, y0, color);
+    }
+}
+
+fn draw_char(buf: &mut [u32], ch: u8, x0: usize, y0: usize, color: u32) {
+    let glyph = glyph_8x8(ch);
+    for (r, &bits) in glyph.iter().enumerate() {
+        let y = y0 + r;
+        if y >= GAME_H + STRIP_H {
+            break;
+        }
+        for c in 0..8 {
+            if (bits & (0x80 >> c)) != 0 {
+                let x = x0 + c;
+                if x < WIN_W {
+                    buf[y * WIN_W + x] = color;
+                }
+            }
+        }
+    }
+}
+
+/// Crisp BBC Micro-style 8×8 bitmap font for the function key strip (ASCII 32..=122).
+fn glyph_8x8(ch: u8) -> [u8; 8] {
+    match ch {
+        b' ' => [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00],
+        b'(' => [0x0C, 0x18, 0x30, 0x30, 0x30, 0x18, 0x0C, 0x00],
+        b')' => [0x30, 0x18, 0x0C, 0x0C, 0x0C, 0x18, 0x30, 0x00],
+        b'-' => [0x00, 0x00, 0x00, 0x7E, 0x00, 0x00, 0x00, 0x00],
+        b'/' => [0x06, 0x0C, 0x18, 0x30, 0x60, 0xC0, 0x80, 0x00],
+        b'0' => [0x3C, 0x66, 0x6E, 0x76, 0x66, 0x66, 0x3C, 0x00],
+        b'1' => [0x18, 0x38, 0x18, 0x18, 0x18, 0x18, 0x7E, 0x00],
+        b'2' => [0x3C, 0x66, 0x06, 0x1C, 0x30, 0x60, 0x7E, 0x00],
+        b'3' => [0x3C, 0x66, 0x06, 0x1C, 0x06, 0x66, 0x3C, 0x00],
+        b'4' => [0x0C, 0x1C, 0x3C, 0x6C, 0x7E, 0x0C, 0x0C, 0x00],
+        b'5' => [0x7E, 0x60, 0x7C, 0x06, 0x06, 0x66, 0x3C, 0x00],
+        b'6' => [0x1C, 0x30, 0x60, 0x7C, 0x66, 0x66, 0x3C, 0x00],
+        b'7' => [0x7E, 0x66, 0x0C, 0x18, 0x18, 0x18, 0x18, 0x00],
+        b'8' => [0x3C, 0x66, 0x66, 0x3C, 0x66, 0x66, 0x3C, 0x00],
+        b'9' => [0x3C, 0x66, 0x66, 0x3E, 0x06, 0x0C, 0x38, 0x00],
+        b'A' => [0x18, 0x3C, 0x66, 0x7E, 0x66, 0x66, 0x66, 0x00],
+        b'B' => [0x7C, 0x66, 0x66, 0x7C, 0x66, 0x66, 0x7C, 0x00],
+        b'C' => [0x3C, 0x66, 0x60, 0x60, 0x60, 0x66, 0x3C, 0x00],
+        b'D' => [0x78, 0x6C, 0x66, 0x66, 0x66, 0x6C, 0x78, 0x00],
+        b'E' => [0x7E, 0x60, 0x60, 0x78, 0x60, 0x60, 0x7E, 0x00],
+        b'F' => [0x7E, 0x60, 0x60, 0x78, 0x60, 0x60, 0x60, 0x00],
+        b'G' => [0x3C, 0x66, 0x60, 0x6E, 0x66, 0x66, 0x3E, 0x00],
+        b'H' => [0x66, 0x66, 0x66, 0x7E, 0x66, 0x66, 0x66, 0x00],
+        b'I' => [0x3C, 0x18, 0x18, 0x18, 0x18, 0x18, 0x3C, 0x00],
+        b'J' => [0x1E, 0x0C, 0x0C, 0x0C, 0x6C, 0x6C, 0x38, 0x00],
+        b'K' => [0x66, 0x6C, 0x78, 0x70, 0x78, 0x6C, 0x66, 0x00],
+        b'L' => [0x60, 0x60, 0x60, 0x60, 0x60, 0x60, 0x7E, 0x00],
+        b'M' => [0x63, 0x77, 0x7F, 0x6B, 0x63, 0x63, 0x63, 0x00],
+        b'N' => [0x66, 0x76, 0x7E, 0x7E, 0x6E, 0x66, 0x66, 0x00],
+        b'O' => [0x3C, 0x66, 0x66, 0x66, 0x66, 0x66, 0x3C, 0x00],
+        b'P' => [0x7C, 0x66, 0x66, 0x7C, 0x60, 0x60, 0x60, 0x00],
+        b'Q' => [0x3C, 0x66, 0x66, 0x66, 0x6A, 0x6C, 0x36, 0x00],
+        b'R' => [0x7C, 0x66, 0x66, 0x7C, 0x6C, 0x66, 0x66, 0x00],
+        b'S' => [0x3C, 0x66, 0x60, 0x3C, 0x06, 0x66, 0x3C, 0x00],
+        b'T' => [0x7E, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x00],
+        b'U' => [0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x3C, 0x00],
+        b'V' => [0x66, 0x66, 0x66, 0x66, 0x66, 0x3C, 0x18, 0x00],
+        b'W' => [0x63, 0x63, 0x63, 0x6B, 0x7F, 0x77, 0x63, 0x00],
+        b'X' => [0x66, 0x66, 0x3C, 0x18, 0x3C, 0x66, 0x66, 0x00],
+        b'Y' => [0x66, 0x66, 0x66, 0x3C, 0x18, 0x18, 0x18, 0x00],
+        b'Z' => [0x7E, 0x06, 0x0C, 0x18, 0x30, 0x60, 0x7E, 0x00],
+        b'a' => [0x00, 0x00, 0x3C, 0x06, 0x3E, 0x66, 0x3E, 0x00],
+        b'b' => [0x60, 0x60, 0x7C, 0x66, 0x66, 0x66, 0x7C, 0x00],
+        b'c' => [0x00, 0x00, 0x3C, 0x60, 0x60, 0x60, 0x3C, 0x00],
+        b'd' => [0x06, 0x06, 0x3E, 0x66, 0x66, 0x66, 0x3E, 0x00],
+        b'e' => [0x00, 0x00, 0x3C, 0x66, 0x7E, 0x60, 0x3C, 0x00],
+        b'f' => [0x1C, 0x30, 0x7C, 0x30, 0x30, 0x30, 0x30, 0x00],
+        b'g' => [0x00, 0x00, 0x3E, 0x66, 0x66, 0x3E, 0x06, 0x3C],
+        b'h' => [0x60, 0x60, 0x7C, 0x66, 0x66, 0x66, 0x66, 0x00],
+        b'i' => [0x18, 0x00, 0x38, 0x18, 0x18, 0x18, 0x3C, 0x00],
+        b'j' => [0x0C, 0x00, 0x1C, 0x0C, 0x0C, 0x0C, 0x6C, 0x38],
+        b'k' => [0x60, 0x60, 0x66, 0x6C, 0x78, 0x6C, 0x66, 0x00],
+        b'l' => [0x38, 0x18, 0x18, 0x18, 0x18, 0x18, 0x3C, 0x00],
+        b'm' => [0x00, 0x00, 0x66, 0x7F, 0x7F, 0x6B, 0x63, 0x00],
+        b'n' => [0x00, 0x00, 0x7C, 0x66, 0x66, 0x66, 0x66, 0x00],
+        b'o' => [0x00, 0x00, 0x3C, 0x66, 0x66, 0x66, 0x3C, 0x00],
+        b'p' => [0x00, 0x00, 0x7C, 0x66, 0x66, 0x7C, 0x60, 0x60],
+        b'q' => [0x00, 0x00, 0x3E, 0x66, 0x66, 0x3E, 0x06, 0x06],
+        b'r' => [0x00, 0x00, 0x7C, 0x66, 0x60, 0x60, 0x60, 0x00],
+        b's' => [0x00, 0x00, 0x3E, 0x60, 0x3C, 0x06, 0x7C, 0x00],
+        b't' => [0x30, 0x30, 0x7C, 0x30, 0x30, 0x36, 0x1C, 0x00],
+        b'u' => [0x00, 0x00, 0x66, 0x66, 0x66, 0x66, 0x3E, 0x00],
+        b'v' => [0x00, 0x00, 0x66, 0x66, 0x66, 0x3C, 0x18, 0x00],
+        b'w' => [0x00, 0x00, 0x63, 0x6B, 0x7F, 0x7F, 0x36, 0x00],
+        b'x' => [0x00, 0x00, 0x66, 0x3C, 0x18, 0x3C, 0x66, 0x00],
+        b'y' => [0x00, 0x00, 0x66, 0x66, 0x66, 0x3E, 0x06, 0x3C],
+        b'z' => [0x00, 0x00, 0x7E, 0x0C, 0x18, 0x30, 0x7E, 0x00],
+        _ => [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00],
+    }
+}

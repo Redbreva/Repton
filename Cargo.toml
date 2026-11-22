@@ -1,0 +1,14 @@
+[package]
+name = "bbc_repton"
+version = "1.0.0"
+edition = "2021"
+description = "Superior Software Repton (1985 BBC Micro) — Authentic Standalone Native Rust Edition"
+
+[dependencies]
+minifb = "0.27"
+cpal = "0.15"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
