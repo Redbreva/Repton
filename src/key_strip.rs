@@ -28,6 +28,7 @@ pub enum StripAction {
     ToggleMusic,
     KillRepton,
     Restart,
+    ToggleController,
     Unused,
     HiResReserved,
 }
@@ -49,6 +50,8 @@ pub struct StripState {
     pub can_password: bool,
     pub can_map: bool,
     pub on_map: bool,
+    pub controller_connected: bool,
+    pub use_controller: bool,
 }
 
 pub fn build_buttons(st: &StripState) -> [StripButton; NUM_KEYS] {
@@ -119,11 +122,17 @@ pub fn build_buttons(st: &StripState) -> [StripButton; NUM_KEYS] {
         },
         StripButton {
             key_cap: "F9",
-            label1: "",
-            label2: "",
-            action: StripAction::Unused,
-            enabled: false,
-            active_on: false,
+            label1: if st.controller_connected { "Use" } else { "No Pad" },
+            label2: if !st.controller_connected {
+                ""
+            } else if st.use_controller {
+                "Keybd"
+            } else {
+                "Gamepad"
+            },
+            action: StripAction::ToggleController,
+            enabled: st.controller_connected,
+            active_on: st.controller_connected && st.use_controller,
         },
         StripButton {
             key_cap: "F10",

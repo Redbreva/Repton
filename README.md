@@ -36,4 +36,16 @@ Or run the compiled standalone binary directly:
 | Music On / Off | `D` / `W` | `F6` (toggle) |
 | Kill Repton (if trapped) | `ESCAPE` | `F7` |
 | Restart Game | `R` | `F8` |
+| Controller / Keyboard Toggle | — | `F9` *(Xbox & PS5 DualSense / DualShock)* |
 | Hi-Res Toggle | — | `F12` *(reserved)* |
+
+### Controller Controls (Xbox & PS5 DualSense / PS4 DualShock)
+
+Supports both Bluetooth (via macOS `GameController.framework`) and USB (`gilrs`). Automatically switches to Controller mode when connected; toggle anytime with **`F9`** (or click `F9` on the strip).
+
+- **D-Pad / Left Stick**: Move Repton
+- **A / Cross**: Play / Resume / Close Map / Continue (`SPACE`)
+- **B / Circle**: Status / Pause Screen (`RETURN`)
+- **Start / Options**: Status / Pause (in game) or Play (on menus)
+- **Y / Triangle**: Toggle Mini-Map (Screens A–H)
+- **View / Share**: Kill Repton (`ESCAPE`)

@@ -216,7 +216,7 @@ impl ReptonGame {
         self.lives == 3 && self.score == 0 && (self.time_left % 100) == 0 && self.time_left == 6000
     }
 
-    pub fn strip_state(&self) -> StripState {
+    pub fn strip_state(&self, controller_connected: bool, use_controller: bool) -> StripState {
         StripState {
             sound_on: self.sound_on,
             music_on: self.music_on,
@@ -225,6 +225,8 @@ impl ReptonGame {
             can_password: matches!(self.mode, GameMode::Status) && self.is_new_game_unstarted(),
             can_map: self.level < 8,
             on_map: matches!(self.mode, GameMode::MiniMap),
+            controller_connected,
+            use_controller,
         }
     }
 
@@ -308,7 +310,7 @@ impl ReptonGame {
                 audio.flush_all();
                 self.restart_game();
             }
-            StripAction::Unused | StripAction::HiResReserved => {}
+            StripAction::ToggleController | StripAction::Unused | StripAction::HiResReserved => {}
         }
     }
 
@@ -1688,10 +1690,16 @@ mod tests {
     #[test]
     fn function_key_strip_has_12_keys_and_f12_reserved() {
         let g = ReptonGame::new();
-        let btns = build_buttons(&g.strip_state());
+        let btns = build_buttons(&g.strip_state(false, false));
         assert_eq!(btns.len(), NUM_KEYS);
         assert_eq!(NUM_KEYS, 12);
         assert_eq!(btns[0].key_cap, "F1");
+        assert_eq!(btns[8].key_cap, "F9");
+        assert_eq!(btns[8].action, StripAction::ToggleController);
+        assert!(!btns[8].enabled);
+        let btns_pad = build_buttons(&g.strip_state(true, true));
+        assert!(btns_pad[8].enabled);
+        assert!(btns_pad[8].active_on);
         assert_eq!(btns[11].key_cap, "F12");
         assert_eq!(btns[11].action, StripAction::HiResReserved);
         assert!(!btns[11].enabled);
@@ -1702,7 +1710,7 @@ mod tests {
         let g = ReptonGame::new();
         let mut fb = vec![0u32; WIN_W * WIN_H];
         g.screen.present(&mut fb);
-        render_strip(&mut fb, &g.strip_state(), None, None);
+        render_strip(&mut fb, &g.strip_state(true, true), None, None);
         let game_lit = fb[..WIN_W * crate::video::GAME_H]
             .iter()
             .filter(|&&p| p != 0)

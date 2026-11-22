@@ -3,7 +3,10 @@
 mod assets;
 mod audio;
 mod game;
+#[cfg(target_os = "macos")]
+mod gc_pad;
 mod key_strip;
+mod pad;
 mod video;
 
 use std::time::{Duration, Instant};
@@ -12,7 +15,8 @@ use minifb::{Key, KeyRepeat, MouseButton, MouseMode, Window, WindowOptions};
 
 use crate::audio::BbcAudio;
 use crate::game::{InputState, ReptonGame};
-use crate::key_strip::{build_buttons, button_at, render_strip};
+use crate::key_strip::{build_buttons, button_at, render_strip, StripAction};
+use crate::pad::Pad;
 use crate::video::{WIN_H, WIN_W};
 
 fn main() {
@@ -33,6 +37,7 @@ fn main() {
 
     let audio = BbcAudio::start();
     let mut game = ReptonGame::new();
+    let mut pad = Pad::new();
     let mut fb = vec![0u32; WIN_W * WIN_H];
 
     let mut prev_mouse_down = false;
@@ -46,11 +51,18 @@ fn main() {
         }
         next_tick = Instant::now() + frame_dt;
 
+        // Poll connected Xbox / PS5 DualSense / DualShock controller
+        let pad_input = pad.poll(game.mode);
+
         // Handle text input mode vs normal game/menu controls
         if game.is_text_entry() {
             handle_text_entry_keys(&window, &mut game, &audio);
         } else {
-            let input = read_game_input(&window);
+            let input = if let Some(pi) = pad_input {
+                pi
+            } else {
+                read_game_input(&window)
+            };
             game.tick_vsync(&input, &audio);
 
             // Handle F1..F12 keyboard presses mapped to the 12-key strip
@@ -68,11 +80,15 @@ fn main() {
                 Key::F11,
                 Key::F12,
             ];
-            let strip_st = game.strip_state();
+            let strip_st = game.strip_state(pad.connected, pad.use_controller);
             let btns = build_buttons(&strip_st);
             for (idx, &k) in f_keys.iter().enumerate() {
                 if window.is_key_pressed(k, KeyRepeat::No) && btns[idx].enabled {
-                    game.handle_strip_action(btns[idx].action, &audio);
+                    if btns[idx].action == StripAction::ToggleController {
+                        pad.toggle_mode();
+                    } else {
+                        game.handle_strip_action(btns[idx].action, &audio);
+                    }
                     flash_btn = Some((idx, 8));
                 }
             }
@@ -85,10 +101,14 @@ fn main() {
         let mouse_down = window.get_mouse_down(MouseButton::Left);
         if mouse_down && !prev_mouse_down {
             if let Some(idx) = hover {
-                let strip_st = game.strip_state();
+                let strip_st = game.strip_state(pad.connected, pad.use_controller);
                 let btns = build_buttons(&strip_st);
                 if btns[idx].enabled {
-                    game.handle_strip_action(btns[idx].action, &audio);
+                    if btns[idx].action == StripAction::ToggleController {
+                        pad.toggle_mode();
+                    } else {
+                        game.handle_strip_action(btns[idx].action, &audio);
+                    }
                     flash_btn = Some((idx, 8));
                 }
             }
@@ -108,7 +128,7 @@ fn main() {
 
         // Render BBC MODE 5 game screen + 12-key function strip
         game.screen.present(&mut fb);
-        let strip_st = game.strip_state();
+        let strip_st = game.strip_state(pad.connected, pad.use_controller);
         render_strip(&mut fb, &strip_st, hover, active_flash);
 
         window

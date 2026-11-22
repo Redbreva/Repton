@@ -1,0 +1,194 @@
+//! Game controller support for Xbox and PS5 DualSense / PS4 DualShock controllers.
+//!
+//! Uses macOS `GCController` (`gc_pad`) first so Bluetooth DualSense and Xbox controllers
+//! work seamlessly on Apple Silicon, falling back to `gilrs` for USB / other HID gamepads.
+//!
+//! Controls (when Controller mode is active via F9):
+//! - D-Pad / Left Stick   : Move Repton (Up / Down / Left / Right)
+//! - A / Cross (South)    : SPACE (Play / Resume / Close Map / Continue)
+//! - B / Circle (East)    : RETURN (Status / Pause Screen)
+//! - Start / Options      : RETURN (in game) / SPACE (on menus)
+//! - Y / Triangle (North) : M (Toggle Mini-Map on Screens A–H)
+//! - View / Share (Select): ESCAPE (Kill Repton if trapped)
+
+use gilrs::{Axis, Button, GamepadId, Gilrs};
+
+use crate::game::{GameMode, InputState};
+
+const DEADZONE: f32 = 0.35;
+
+#[derive(Default)]
+struct Reading {
+    stick_x: f32,
+    stick_y: f32,
+    dpad_up: bool,
+    dpad_down: bool,
+    dpad_left: bool,
+    dpad_right: bool,
+    south: bool,
+    east: bool,
+    north: bool,
+    start: bool,
+    select: bool,
+}
+
+pub struct Pad {
+    gilrs: Option<Gilrs>,
+    id: Option<GamepadId>,
+    pub connected: bool,
+    pub use_controller: bool,
+    prev_south: bool,
+    prev_east: bool,
+    prev_north: bool,
+    prev_start: bool,
+    prev_select: bool,
+}
+
+impl Default for Pad {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Pad {
+    pub fn new() -> Self {
+        let mut p = Self {
+            gilrs: Gilrs::new().ok(),
+            id: None,
+            connected: false,
+            use_controller: false,
+            prev_south: false,
+            prev_east: false,
+            prev_north: false,
+            prev_start: false,
+            prev_select: false,
+        };
+        if p.read().is_some() {
+            p.connected = true;
+            p.use_controller = true;
+        }
+        p
+    }
+
+    pub fn toggle_mode(&mut self) {
+        if self.connected {
+            self.use_controller = !self.use_controller;
+        } else {
+            self.use_controller = false;
+        }
+    }
+
+    fn read(&mut self) -> Option<Reading> {
+        #[cfg(target_os = "macos")]
+        if let Some(r) = crate::gc_pad::read() {
+            return Some(Reading {
+                stick_x: r.stick_x,
+                stick_y: r.stick_y,
+                dpad_up: r.dpad_up,
+                dpad_down: r.dpad_down,
+                dpad_left: r.dpad_left,
+                dpad_right: r.dpad_right,
+                south: r.south,
+                east: r.east,
+                north: r.north,
+                start: r.start,
+                select: r.select,
+            });
+        }
+
+        let gilrs = self.gilrs.as_mut()?;
+        while gilrs.next_event().is_some() {}
+        let usable = |g: &Gilrs, id: GamepadId| g.connected_gamepad(id).is_some();
+        if !self.id.is_some_and(|id| usable(gilrs, id)) {
+            self.id = gilrs.gamepads().map(|(id, _)| id).next();
+        }
+        let pad = gilrs.connected_gamepad(self.id?)?;
+        Some(Reading {
+            stick_x: pad.value(Axis::LeftStickX),
+            stick_y: pad.value(Axis::LeftStickY),
+            dpad_up: pad.is_pressed(Button::DPadUp),
+            dpad_down: pad.is_pressed(Button::DPadDown),
+            dpad_left: pad.is_pressed(Button::DPadLeft),
+            dpad_right: pad.is_pressed(Button::DPadRight),
+            south: pad.is_pressed(Button::South),
+            east: pad.is_pressed(Button::East),
+            north: pad.is_pressed(Button::North),
+            start: pad.is_pressed(Button::Start),
+            select: pad.is_pressed(Button::Select),
+        })
+    }
+
+    /// Poll controller connection state and return `InputState` if Controller mode is active.
+    pub fn poll(&mut self, mode: GameMode) -> Option<InputState> {
+        let reading = self.read();
+        let now_connected = reading.is_some();
+        if now_connected != self.connected {
+            self.connected = now_connected;
+            // Automatically switch to controller when plugged in / paired,
+            // and fall back to keyboard when disconnected.
+            self.use_controller = now_connected;
+        }
+
+        let Some(r) = reading else {
+            self.prev_south = false;
+            self.prev_east = false;
+            self.prev_north = false;
+            self.prev_start = false;
+            self.prev_select = false;
+            return None;
+        };
+
+        let south_edge = r.south && !self.prev_south;
+        let east_edge = r.east && !self.prev_east;
+        let north_edge = r.north && !self.prev_north;
+        let start_edge = r.start && !self.prev_start;
+        let select_edge = r.select && !self.prev_select;
+
+        self.prev_south = r.south;
+        self.prev_east = r.east;
+        self.prev_north = r.north;
+        self.prev_start = r.start;
+        self.prev_select = r.select;
+
+        if !self.use_controller {
+            return None;
+        }
+
+        // 4-way movement: D-Pad + Left Stick (dominant axis when stick tilted)
+        let mut up = r.dpad_up;
+        let mut down = r.dpad_down;
+        let mut left = r.dpad_left;
+        let mut right = r.dpad_right;
+
+        if !up && !down && !left && !right {
+            let ax = r.stick_x.abs();
+            let ay = r.stick_y.abs();
+            if ay >= DEADZONE && ay >= ax {
+                if r.stick_y > 0.0 {
+                    up = true;
+                } else {
+                    down = true;
+                }
+            } else if ax >= DEADZONE {
+                if r.stick_x < 0.0 {
+                    left = true;
+                } else {
+                    right = true;
+                }
+            }
+        }
+
+        let in_game = matches!(mode, GameMode::Playing);
+        Some(InputState {
+            up,
+            down,
+            left,
+            right,
+            space_pressed: south_edge || (!in_game && start_edge),
+            return_pressed: east_edge || (in_game && start_edge),
+            escape_pressed: select_edge,
+            map_pressed: north_edge,
+            ..InputState::default()
+        })
+    }
+}
