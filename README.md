@@ -19,7 +19,7 @@ A standalone, feature-complete native Rust conversion of **Superior Software's R
 ## Download & Running on macOS (Apple Silicon / M3)
 
 ### Prebuilt macOS App (Recommended)
-Download the latest release (`BBC_Repton_v0.4_macOS_AppleSilicon.zip`) from the [GitHub Releases](https://github.com/Redbreva/BBC_Repton/releases/tag/v0.4) page, unzip, and move `BBC Repton.app` to `/Applications`.
+Download the latest release (`BBC_Repton_v0.4.1_macOS_AppleSilicon.zip`) from the [GitHub Releases](https://github.com/Redbreva/BBC_Repton/releases/tag/v0.4.1) page, unzip, and move `BBC Repton.app` to `/Applications`.
 
 ### Build from Source
 

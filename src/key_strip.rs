@@ -184,18 +184,43 @@ pub fn render_strip(
     hover: Option<usize>,
     pressed: Option<usize>,
 ) {
+    render_strip_scaled(buf, WIN_W, GAME_H, 1, state, hover, pressed);
+}
+
+/// Render the 12-key function strip directly at 2× resolution (`1920 × 128`)
+/// into the bottom strip region of the 2× Retina Hi-Res framebuffer (`1920 × 1664`)
+/// with zero heap allocations per frame.
+pub fn render_strip_2x(
+    buf_2x: &mut [u32],
+    state: &StripState,
+    hover: Option<usize>,
+    pressed: Option<usize>,
+) {
+    render_strip_scaled(buf_2x, WIN_W * 2, GAME_H * 2, 2, state, hover, pressed);
+}
+
+fn render_strip_scaled(
+    buf: &mut [u32],
+    stride: usize,
+    y_base: usize,
+    scale: usize,
+    state: &StripState,
+    hover: Option<usize>,
+    pressed: Option<usize>,
+) {
     let btns = build_buttons(state);
-    fill_rect(buf, 0, GAME_H, WIN_W, STRIP_H, BG);
-    fill_rect(buf, 0, GAME_H, WIN_W, 1, BORDER);
+    let max_y = y_base + STRIP_H * scale;
+    fill_rect_s(buf, stride, max_y, 0, y_base, WIN_W * scale, STRIP_H * scale, BG);
+    fill_rect_s(buf, stride, max_y, 0, y_base, WIN_W * scale, scale, BORDER);
 
     let pad = 6usize;
     let slot_w = (WIN_W - pad * 2) / NUM_KEYS;
 
     for (i, b) in btns.iter().enumerate() {
-        let bx = pad + i * slot_w + 3;
-        let bw = slot_w.saturating_sub(6);
-        let by = GAME_H + 6;
-        let bh = STRIP_H - 12;
+        let bx = (pad + i * slot_w + 3) * scale;
+        let bw = slot_w.saturating_sub(6) * scale;
+        let by = y_base + 6 * scale;
+        let bh = (STRIP_H - 12) * scale;
 
         let bg = if Some(i) == pressed || b.active_on {
             BTN_ACTIVE
@@ -204,80 +229,90 @@ pub fn render_strip(
         } else {
             BTN_BG
         };
-        fill_rect(buf, bx, by, bw, bh, bg);
-        fill_rect(buf, bx, by, bw, 14, if b.enabled { CAP_RED } else { CAP_DIM });
+        fill_rect_s(buf, stride, max_y, bx, by, bw, bh, bg);
+        fill_rect_s(
+            buf,
+            stride,
+            max_y,
+            bx,
+            by,
+            bw,
+            14 * scale,
+            if b.enabled { CAP_RED } else { CAP_DIM },
+        );
 
-        let cap_fg = if b.enabled { TEXT_WHITE } else { TEXT_DIM };
         let fg = if b.enabled { TEXT_WHITE } else { TEXT_DIM };
         let cx = bx + bw / 2;
-        draw_text_centered(buf, b.key_cap, cx, by + 3, cap_fg);
+        draw_text_centered_s(buf, stride, max_y, scale, b.key_cap, cx, by + 3 * scale, fg);
         if b.label2.is_empty() {
             if !b.label1.is_empty() {
-                draw_text_centered(buf, b.label1, cx, by + 26, fg);
+                draw_text_centered_s(buf, stride, max_y, scale, b.label1, cx, by + 26 * scale, fg);
             }
         } else {
-            draw_text_centered(buf, b.label1, cx, by + 20, fg);
-            draw_text_centered(buf, b.label2, cx, by + 33, fg);
+            draw_text_centered_s(buf, stride, max_y, scale, b.label1, cx, by + 20 * scale, fg);
+            draw_text_centered_s(buf, stride, max_y, scale, b.label2, cx, by + 33 * scale, fg);
         }
     }
 }
 
-/// Render the 12-key function strip cleanly at 2× resolution (`1920 × 128`)
-/// into the bottom strip region of the 2× Retina Hi-Res framebuffer (`1920 × 1664`).
-pub fn render_strip_2x(
-    buf_2x: &mut [u32],
-    state: &StripState,
-    hover: Option<usize>,
-    pressed: Option<usize>,
+#[allow(clippy::too_many_arguments)]
+fn fill_rect_s(
+    buf: &mut [u32],
+    stride: usize,
+    max_y: usize,
+    x0: usize,
+    y0: usize,
+    w: usize,
+    h: usize,
+    color: u32,
 ) {
-    let mut strip_1x = vec![0u32; WIN_W * (GAME_H + STRIP_H)];
-    render_strip(&mut strip_1x, state, hover, pressed);
-    let w2 = WIN_W * 2;
-    for y in 0..STRIP_H {
-        let src_row = &strip_1x[(GAME_H + y) * WIN_W..(GAME_H + y + 1) * WIN_W];
-        let dy0 = (GAME_H * 2 + y * 2) * w2;
-        let dy1 = dy0 + w2;
-        for (x, &px) in src_row.iter().enumerate() {
-            let dx = x * 2;
-            buf_2x[dy0 + dx] = px;
-            buf_2x[dy0 + dx + 1] = px;
-            buf_2x[dy1 + dx] = px;
-            buf_2x[dy1 + dx + 1] = px;
-        }
+    let x1 = (x0 + w).min(stride);
+    let y1 = (y0 + h).min(max_y);
+    if x0 >= x1 {
+        return;
     }
-}
-
-fn fill_rect(buf: &mut [u32], x0: usize, y0: usize, w: usize, h: usize, color: u32) {
-    let x1 = (x0 + w).min(WIN_W);
-    let y1 = (y0 + h).min(GAME_H + STRIP_H);
     for y in y0..y1 {
-        let row = &mut buf[y * WIN_W..y * WIN_W + WIN_W];
-        for x in x0..x1 {
-            row[x] = color;
-        }
+        let base = y * stride;
+        buf[base + x0..base + x1].fill(color);
     }
 }
 
-fn draw_text_centered(buf: &mut [u32], text: &str, cx: usize, y0: usize, color: u32) {
-    let w = text.len() * 8;
+#[allow(clippy::too_many_arguments)]
+fn draw_text_centered_s(
+    buf: &mut [u32],
+    stride: usize,
+    max_y: usize,
+    scale: usize,
+    text: &str,
+    cx: usize,
+    y0: usize,
+    color: u32,
+) {
+    let char_w = 8 * scale;
+    let w = text.len() * char_w;
     let x0 = cx.saturating_sub(w / 2);
     for (i, ch) in text.bytes().enumerate() {
-        draw_char(buf, ch, x0 + i * 8, y0, color);
-    }
-}
-
-fn draw_char(buf: &mut [u32], ch: u8, x0: usize, y0: usize, color: u32) {
-    let glyph = glyph_8x8(ch);
-    for (r, &bits) in glyph.iter().enumerate() {
-        let y = y0 + r;
-        if y >= GAME_H + STRIP_H {
-            break;
-        }
-        for c in 0..8 {
-            if (bits & (0x80 >> c)) != 0 {
-                let x = x0 + c;
-                if x < WIN_W {
-                    buf[y * WIN_W + x] = color;
+        let glyph = glyph_8x8(ch);
+        let gx0 = x0 + i * char_w;
+        for (r, &bits) in glyph.iter().enumerate() {
+            if bits == 0 {
+                continue;
+            }
+            let py0 = y0 + r * scale;
+            if py0 >= max_y {
+                break;
+            }
+            let py1 = (py0 + scale).min(max_y);
+            for c in 0..8usize {
+                if (bits & (0x80 >> c)) != 0 {
+                    let px0 = gx0 + c * scale;
+                    let px1 = (px0 + scale).min(stride);
+                    if px0 < px1 {
+                        for py in py0..py1 {
+                            let row = py * stride;
+                            buf[row + px0..row + px1].fill(color);
+                        }
+                    }
                 }
             }
         }

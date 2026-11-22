@@ -5,6 +5,8 @@ cd "$(dirname "$0")"
 cargo build --release --offline
 
 NAME="BBC Repton.app"
+VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
+BUILD_NUM="${VERSION##*.}"
 WORK="$(mktemp -d)"
 APP="$WORK/$NAME"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
@@ -29,7 +31,7 @@ iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 cp "$APP/Contents/Resources/AppIcon.icns" "assets/AppIcon.icns"
 rm -rf "$ICONSET"
 
-cat > "$APP/Contents/Info.plist" <<'PLIST'
+cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -45,9 +47,9 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.3</string>
+    <string>${VERSION}</string>
     <key>CFBundleVersion</key>
-    <string>3</string>
+    <string>${VERSION}</string>
     <key>LSMinimumSystemVersion</key>
     <string>11.0</string>
     <key>NSHighResolutionCapable</key>

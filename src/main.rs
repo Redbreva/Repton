@@ -12,6 +12,8 @@ mod mac_font;
 #[cfg(target_os = "macos")]
 mod mac_icon;
 #[cfg(target_os = "macos")]
+mod mac_objc;
+#[cfg(target_os = "macos")]
 mod mac_window;
 mod pad;
 mod soundscape;
@@ -28,6 +30,21 @@ use crate::key_strip::{build_buttons, button_at, render_strip, render_strip_2x, 
 use crate::pad::Pad;
 use crate::video::{WIN_H, WIN_W};
 
+const F_KEYS: [Key; 12] = [
+    Key::F1,
+    Key::F2,
+    Key::F3,
+    Key::F4,
+    Key::F5,
+    Key::F6,
+    Key::F7,
+    Key::F8,
+    Key::F9,
+    Key::F10,
+    Key::F11,
+    Key::F12,
+];
+
 fn main() {
     let mut window = Window::new(
         "REPTON — Superior Software (1985 BBC Micro)",
@@ -42,6 +59,8 @@ fn main() {
     .expect("Failed to open window");
 
     window.set_background_color(0, 0, 0);
+    // Disable minifb's internal sleep so our single drift-free 50 Hz pacer owns frame timing
+    window.set_target_fps(0);
 
     #[cfg(target_os = "macos")]
     {
@@ -49,39 +68,42 @@ fn main() {
         mac_window::configure_window(window.get_window_handle(), WIN_W as f64, WIN_H as f64);
     }
 
-    // 50 Hz BBC Micro VSYNC cadence
-    let frame_dt = Duration::from_micros(20_000);
-    window.set_target_fps(50);
-
+    let frame_dt = Duration::from_micros(20_000); // 50.00 Hz BBC Micro VSYNC cadence
     let audio = BbcAudio::start();
     let mut game = ReptonGame::new();
     let mut pad = Pad::new();
-    let mut hires_renderer = HiResRenderer::new();
+
+    // Lazy-initialise Hi-Res renderer & 2× Retina buffer on first F12 switch for instant startup
+    let mut hires_renderer: Option<HiResRenderer> = None;
     let mut hires_mode = false;
     let mut fb_lo = vec![0u32; WIN_W * WIN_H];
-    let mut fb_hi = vec![0u32; HIRES_W * HIRES_H];
+    let mut fb_hi: Vec<u32> = Vec::new();
 
     let mut prev_mouse_down = false;
     let mut prev_fullscreen = false;
     let mut fs_fix_countdown: u8 = 0;
     let mut flash_btn: Option<(usize, u8)> = None;
-    let mut next_tick = Instant::now();
+    let mut next_tick = Instant::now() + frame_dt;
 
     while window.is_open() {
         let now = Instant::now();
         if now < next_tick {
             std::thread::sleep(next_tick - now);
+            next_tick += frame_dt;
+        } else if now.duration_since(next_tick) > frame_dt * 4 {
+            // Re-anchor cleanly after macOS app sleep / resize drag stall
+            next_tick = now + frame_dt;
+        } else {
+            next_tick += frame_dt;
         }
-        next_tick = Instant::now() + frame_dt;
 
         #[cfg(target_os = "macos")]
         let fullscreen = mac_window::is_fullscreen(window.get_window_handle());
         #[cfg(not(target_os = "macos"))]
         let fullscreen = false;
 
-        // When exiting macOS Full Screen, re-sync contentView & MTKView frames so no white band appears
         if prev_fullscreen && !fullscreen {
-            fs_fix_countdown = 12; // Re-sync across the end of the macOS exit animation (~240ms)
+            fs_fix_countdown = 12;
         }
         prev_fullscreen = fullscreen;
         if fs_fix_countdown > 0 {
@@ -96,26 +118,35 @@ fn main() {
             }
         }
 
-        // Poll connected Xbox / PS5 DualSense / DualShock controller
         let pad_input = pad.poll(game.mode);
 
-        // Handle text input mode vs normal game/menu controls
         if game.is_text_entry() {
             handle_text_entry_keys(&window, &mut game, &audio);
             if window.is_key_pressed(Key::F11, KeyRepeat::No) {
-                #[cfg(target_os = "macos")]
-                mac_window::toggle_fullscreen(window.get_window_handle());
+                dispatch_strip_action(
+                    StripAction::ToggleFullscreen,
+                    &window,
+                    &mut game,
+                    &mut pad,
+                    &audio,
+                    &mut hires_mode,
+                );
                 flash_btn = Some((10, 8));
             }
             if window.is_key_pressed(Key::F12, KeyRepeat::No) {
-                hires_mode = !hires_mode;
-                audio.set_hires(hires_mode);
+                dispatch_strip_action(
+                    StripAction::ToggleHiRes,
+                    &window,
+                    &mut game,
+                    &mut pad,
+                    &audio,
+                    &mut hires_mode,
+                );
                 flash_btn = Some((11, 8));
             }
         } else {
             let kb_input = read_game_input(&window);
             let input = if let Some(pi) = pad_input {
-                // Keep controller movement active, while still allowing keyboard shortcut keys (M, P, R, etc.)
                 InputState {
                     up: pi.up,
                     down: pi.down,
@@ -137,44 +168,24 @@ fn main() {
             };
             game.tick_vsync(&input, &audio);
 
-            // Handle F1..F12 keyboard presses mapped to the 12-key strip
-            let f_keys = [
-                Key::F1,
-                Key::F2,
-                Key::F3,
-                Key::F4,
-                Key::F5,
-                Key::F6,
-                Key::F7,
-                Key::F8,
-                Key::F9,
-                Key::F10,
-                Key::F11,
-                Key::F12,
-            ];
             let strip_st =
                 game.strip_state(pad.connected, pad.use_controller, fullscreen, hires_mode);
             let btns = build_buttons(&strip_st);
-            for (idx, &k) in f_keys.iter().enumerate() {
+            for (idx, &k) in F_KEYS.iter().enumerate() {
                 if window.is_key_pressed(k, KeyRepeat::No) && btns[idx].enabled {
-                    match btns[idx].action {
-                        StripAction::ToggleController => pad.toggle_mode(),
-                        StripAction::ToggleFullscreen => {
-                            #[cfg(target_os = "macos")]
-                            mac_window::toggle_fullscreen(window.get_window_handle());
-                        }
-                        StripAction::ToggleHiRes => {
-                            hires_mode = !hires_mode;
-                            audio.set_hires(hires_mode);
-                        }
-                        action => game.handle_strip_action(action, &audio),
-                    }
+                    dispatch_strip_action(
+                        btns[idx].action,
+                        &window,
+                        &mut game,
+                        &mut pad,
+                        &audio,
+                        &mut hires_mode,
+                    );
                     flash_btn = Some((idx, 8));
                 }
             }
         }
 
-        // Mouse interaction with the bottom 12-key function strip (mapped for resized / fullscreen windows)
         let (win_w, win_h) = window.get_size();
         let hover = window
             .get_mouse_pos(MouseMode::Discard)
@@ -187,18 +198,14 @@ fn main() {
                     game.strip_state(pad.connected, pad.use_controller, fullscreen, hires_mode);
                 let btns = build_buttons(&strip_st);
                 if btns[idx].enabled {
-                    match btns[idx].action {
-                        StripAction::ToggleController => pad.toggle_mode(),
-                        StripAction::ToggleFullscreen => {
-                            #[cfg(target_os = "macos")]
-                            mac_window::toggle_fullscreen(window.get_window_handle());
-                        }
-                        StripAction::ToggleHiRes => {
-                            hires_mode = !hires_mode;
-                            audio.set_hires(hires_mode);
-                        }
-                        action => game.handle_strip_action(action, &audio),
-                    }
+                    dispatch_strip_action(
+                        btns[idx].action,
+                        &window,
+                        &mut game,
+                        &mut pad,
+                        &audio,
+                        &mut hires_mode,
+                    );
                     flash_btn = Some((idx, 8));
                 }
             }
@@ -206,31 +213,53 @@ fn main() {
         prev_mouse_down = mouse_down;
 
         let active_flash = if let Some((idx, rem)) = flash_btn {
-            if rem > 1 {
-                flash_btn = Some((idx, rem - 1));
-            } else {
-                flash_btn = None;
-            }
+            flash_btn = if rem > 1 { Some((idx, rem - 1)) } else { None };
             Some(idx)
         } else {
             None
         };
 
-        // Render BBC MODE 5 (960×832) or 2× Retina Hi-Res (1920×1664) + 12-key function strip
         let strip_st = game.strip_state(pad.connected, pad.use_controller, fullscreen, hires_mode);
-        if hires_mode {
-            hires_renderer.render(&game, &mut fb_hi);
+        let update_res = if hires_mode {
+            if fb_hi.is_empty() {
+                fb_hi.resize(HIRES_W * HIRES_H, 0);
+            }
+            let hr = hires_renderer.get_or_insert_with(HiResRenderer::new);
+            hr.render(&game, &mut fb_hi);
             render_strip_2x(&mut fb_hi, &strip_st, hover, active_flash);
-            window
-                .update_with_buffer(&fb_hi, HIRES_W, HIRES_H)
-                .expect("Failed to update Hi-Res window framebuffer");
+            window.update_with_buffer(&fb_hi, HIRES_W, HIRES_H)
         } else {
             game.screen.present(&mut fb_lo);
             render_strip(&mut fb_lo, &strip_st, hover, active_flash);
-            window
-                .update_with_buffer(&fb_lo, WIN_W, WIN_H)
-                .expect("Failed to update window framebuffer");
+            window.update_with_buffer(&fb_lo, WIN_W, WIN_H)
+        };
+        if update_res.is_err() {
+            break;
         }
+    }
+}
+
+fn dispatch_strip_action(
+    action: StripAction,
+    window: &Window,
+    game: &mut ReptonGame,
+    pad: &mut Pad,
+    audio: &BbcAudio,
+    hires_mode: &mut bool,
+) {
+    match action {
+        StripAction::ToggleController => pad.toggle_mode(),
+        StripAction::ToggleFullscreen => {
+            #[cfg(target_os = "macos")]
+            mac_window::toggle_fullscreen(window.get_window_handle());
+            #[cfg(not(target_os = "macos"))]
+            let _ = window;
+        }
+        StripAction::ToggleHiRes => {
+            *hires_mode = !*hires_mode;
+            audio.set_hires(*hires_mode);
+        }
+        other => game.handle_strip_action(other, audio),
     }
 }
 
@@ -260,7 +289,6 @@ fn map_mouse_to_fb(mx: f32, my: f32, win_w: f32, win_h: f32) -> Option<(f32, f32
 
 fn read_game_input(window: &Window) -> InputState {
     InputState {
-        // Authentic BBC keys (: / Z X) + Mac-friendly Semicolon + Arrow keys
         up: window.is_key_down(Key::Up) || window.is_key_down(Key::Semicolon),
         down: window.is_key_down(Key::Down) || window.is_key_down(Key::Slash),
         left: window.is_key_down(Key::Left) || window.is_key_down(Key::Z),

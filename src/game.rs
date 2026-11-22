@@ -215,7 +215,7 @@ impl ReptonGame {
     }
 
     pub fn is_new_game_unstarted(&self) -> bool {
-        self.lives == 3 && self.score == 0 && (self.time_left % 100) == 0 && self.time_left == 6000
+        self.lives == 3 && self.score == 0 && self.time_left == 6000
     }
 
     pub fn map_objects(&self) -> &[u8; 1024] {
@@ -447,7 +447,7 @@ impl ReptonGame {
                         name,
                     };
                 }
-                self.high_scores.sort_by(|a, b| b.score.cmp(&a.score));
+                self.high_scores.sort_by_key(|a| std::cmp::Reverse(a.score));
                 self.render_high_score_table();
                 self.mode = GameMode::HighScoreTable;
             }
@@ -1302,6 +1302,43 @@ impl ReptonGame {
         }
     }
 
+    /// Move a falling or rolling rock/egg from `(src_x, src_y)` to `(dst_x, dst_y)`.
+    /// Returns `true` if the falling object landed on Repton.
+    fn move_falling_object(
+        &mut self,
+        src_x: usize,
+        src_y: usize,
+        dst_x: usize,
+        dst_y: usize,
+        obj: u8,
+        audio: &BbcAudio,
+    ) -> bool {
+        self.map[src_y * 32 + src_x] = OBJ_EMPTY;
+        self.map[dst_y * 32 + dst_x] = obj;
+        self.play_drop_sound(src_y, audio);
+        self.blank_world_sprite((src_x * 4) as u8, (src_y * 4) as u8);
+        let sprite = if obj == OBJ_ROCK {
+            SPRITE_OFFSET_ROCK
+        } else {
+            SPRITE_OFFSET_EGG
+        };
+        self.draw_world_sprite((dst_x * 4) as u8, (dst_y * 4) as u8, sprite);
+
+        let under_dest = if dst_y + 1 < 32 {
+            self.map[(dst_y + 1) * 32 + dst_x]
+        } else {
+            OBJ_OFFSCREEN_SOLID
+        };
+        if under_dest == OBJ_REPTON_MARKER {
+            self.begin_kill_repton(audio);
+            return true;
+        }
+        if obj == OBJ_EGG && under_dest != OBJ_EMPTY {
+            self.crack_egg(dst_x, dst_y);
+        }
+        false
+    }
+
     /// Returns true if Repton was killed by a falling/rolling rock or egg.
     fn update_rocks_and_eggs(&mut self, audio: &BbcAudio) -> bool {
         for y in (0..=30usize).rev() {
@@ -1313,34 +1350,10 @@ impl ReptonGame {
 
                 let below = self.map[(y + 1) * 32 + x];
                 if below == OBJ_EMPTY {
-                    // Drop straight down
-                    self.map[y * 32 + x] = OBJ_EMPTY;
-                    self.map[(y + 1) * 32 + x] = obj;
-                    self.play_drop_sound(y, audio);
-                    self.blank_world_sprite((x * 4) as u8, (y * 4) as u8);
-                    let sprite = if obj == OBJ_ROCK {
-                        SPRITE_OFFSET_ROCK
-                    } else {
-                        SPRITE_OFFSET_EGG
-                    };
-                    self.draw_world_sprite((x * 4) as u8, ((y + 1) * 4) as u8, sprite);
-
-                    // Check if Repton is 2 rows below
-                    let two_below = if y + 2 < 32 {
-                        self.map[(y + 2) * 32 + x]
-                    } else {
-                        OBJ_OFFSCREEN_SOLID
-                    };
-                    if two_below == OBJ_REPTON_MARKER {
-                        self.begin_kill_repton(audio);
+                    if self.move_falling_object(x, y, x, y + 1, obj, audio) {
                         return true;
                     }
-                    // If egg hits solid ground (two_below != empty), crack it!
-                    if obj == OBJ_EGG && two_below != OBJ_EMPTY {
-                        self.crack_egg(x, y + 1);
-                    }
                 } else {
-                    // Check rolling off rounded objects/rocks/eggs/diamonds/ovals
                     let (can_left, can_right) = match below {
                         OBJ_DIAMOND | OBJ_ROCK | OBJ_EGG | OBJ_HORIZ_OVALS => (true, true),
                         OBJ_TL_ROUND_BRICK | OBJ_TL_ROUND_SOLID => (true, false),
@@ -1348,65 +1361,21 @@ impl ReptonGame {
                         _ => (false, false),
                     };
 
-                    let mut rolled = false;
                     if can_left
                         && x > 0
                         && self.map[y * 32 + (x - 1)] == OBJ_EMPTY
                         && self.map[(y + 1) * 32 + (x - 1)] == OBJ_EMPTY
                     {
-                        self.map[y * 32 + x] = OBJ_EMPTY;
-                        self.map[(y + 1) * 32 + (x - 1)] = obj;
-                        self.play_drop_sound(y, audio);
-                        self.blank_world_sprite((x * 4) as u8, (y * 4) as u8);
-                        let sprite = if obj == OBJ_ROCK {
-                            SPRITE_OFFSET_ROCK
-                        } else {
-                            SPRITE_OFFSET_EGG
-                        };
-                        self.draw_world_sprite(((x - 1) * 4) as u8, ((y + 1) * 4) as u8, sprite);
-                        let under_dest = if y + 2 < 32 {
-                            self.map[(y + 2) * 32 + (x - 1)]
-                        } else {
-                            OBJ_OFFSCREEN_SOLID
-                        };
-                        if under_dest == OBJ_REPTON_MARKER {
-                            self.begin_kill_repton(audio);
+                        if self.move_falling_object(x, y, x - 1, y + 1, obj, audio) {
                             return true;
                         }
-                        if obj == OBJ_EGG && under_dest != OBJ_EMPTY {
-                            self.crack_egg(x - 1, y + 1);
-                        }
-                        rolled = true;
-                    }
-
-                    if !rolled
-                        && can_right
+                    } else if can_right
                         && x < 31
                         && self.map[y * 32 + (x + 1)] == OBJ_EMPTY
                         && self.map[(y + 1) * 32 + (x + 1)] == OBJ_EMPTY
+                        && self.move_falling_object(x, y, x + 1, y + 1, obj, audio)
                     {
-                        self.map[y * 32 + x] = OBJ_EMPTY;
-                        self.map[(y + 1) * 32 + (x + 1)] = obj;
-                        self.play_drop_sound(y, audio);
-                        self.blank_world_sprite((x * 4) as u8, (y * 4) as u8);
-                        let sprite = if obj == OBJ_ROCK {
-                            SPRITE_OFFSET_ROCK
-                        } else {
-                            SPRITE_OFFSET_EGG
-                        };
-                        self.draw_world_sprite(((x + 1) * 4) as u8, ((y + 1) * 4) as u8, sprite);
-                        let under_dest = if y + 2 < 32 {
-                            self.map[(y + 2) * 32 + (x + 1)]
-                        } else {
-                            OBJ_OFFSCREEN_SOLID
-                        };
-                        if under_dest == OBJ_REPTON_MARKER {
-                            self.begin_kill_repton(audio);
-                            return true;
-                        }
-                        if obj == OBJ_EGG && under_dest != OBJ_EMPTY {
-                            self.crack_egg(x + 1, y + 1);
-                        }
+                        return true;
                     }
                 }
             }
