@@ -4,17 +4,24 @@ A standalone, feature-complete native Rust conversion of **Superior Software's R
 
 ## Features
 - **Authentic BBC Micro MODE 5 graphics**: All 4,160 bytes of original sprite/tile RAM, 32-column hardware-scrolled viewport (with 4:3 CRT aspect ratio), custom bitmap font, brick-built REPTON logo, pixel-dissolve screen transitions, mini-maps (Screens A–H), and the `"REPTON has been FINISHED"` completion banner.
-- **Authentic BBC Micro SN76489 sound & music**: Real-time 4-channel SN76489 + MOS `SOUND`/`ENVELOPE` synthesis via CoreAudio (`cpal`), including the 52-note intro fanfare, 3-channel in-game music, diamond chimes, distance-scaled rock/egg falling noise, death crunch, monster crush, and low-time warning beeps.
+- **Authentic BBC Micro SN76489 sound & music**: Real-time 4-channel SN76489 + MOS `SOUND`/`ENVELOPE` synthesis via CoreAudio (`cpal`), including the 52-note intro fanfare, 3-channel in-game music (balanced at 50% volume relative to full-volume SFX), diamond chimes, distance-scaled rock/egg falling noise, death crunch, monster crush, and low-time warning beeps.
 - **All 12 original screens (A–L)** decoded from the original 5-bit compressed map bitstream, with authentic passwords, level palettes, rock/egg physics, egg hatching & chasing monsters, keys & safes, 6000 countdown timer, and 8-entry high score table.
-- **4× Hi-Res Mode (`F12`)**: Live-toggleable 4× Hi-Res mode (`128×128` individual sprite PNGs in `assets/sprites/` + illustrated banners in `assets/screens/` inspired by the 1985 Superior Software Repton flyers), 3D Blinn-Phong raymarched character and object sprites (Repton, Monster, Rock, Safe, Key, Diamond, Eggs), native macOS CoreText typography (`Avenir Next`), and a **modern stereo polyphonic warm soundscape** (28-voice poly-synth, warm ambient pad bed, stereo damped reverb, and modernized FX).
+- **4× Hi-Res Mode (`F12`)**: Live-toggleable **2× Retina (`1920 × 1664`)** Hi-Res mode with `128×128` individual sprite PNGs in `assets/sprites/`, illustrated banners in `assets/screens/` inspired by the 1985 Superior Software Repton flyers, 3D Blinn-Phong raymarched character and object sprites (Repton, Monster, Rock, Safe, Key, Diamond, Eggs), and razor-sharp native macOS CoreText typography (`Avenir Next`).
 
 ![BBC Micro Repton 4× Hi-Res Mode](assets/screenshots/hires_mode.jpg)
 
-- **Resizable Window & Full Screen (`F11`)**: Smooth macOS aspect-ratio-locked window resizing (`960:832`) plus one-click / `F11` native macOS Full Screen toggle.
+- **Modern Polyphonic Warm Soundscape (Hi-Res Mode)**: Switching to Hi-Res mode (`F12`) seamlessly switches audio to a stereo 28-voice polyphonic synth driven by the original Repton score — featuring a warm singing lead, octave-lower lush harmony pad, deep analog bass, subtle evolving ambient bed, damped stereo reverb, and modernized stereo sound effects (music balanced at 50% volume, SFX at 100%).
+- **Interactive Map View with Position Marker (`M` / `F3` / `Y` / `Triangle`)**: Accessible directly from in-game or the Status menu on Screens A–H, displaying a pulsing current-position marker for Repton in both Hi-Res and BBC modes and returning straight to gameplay when closed.
+- **Resizable Window & Full Screen (`F11`)**: Smooth macOS aspect-ratio-locked window resizing (`960:832`) plus one-click / `F11` native macOS Full Screen toggle with full mouse-mapped function strip support.
 - **Native macOS App & Dock Icon**: Includes a custom 1024×1024 macOS icon (`assets/AppIcon.png` / `assets/AppIcon.icns`) set automatically in the Dock at runtime and packaged into `BBC Repton.app` via `./bundle_app.sh`.
 - **Built-in 12-key Function Key Strip** (`F1`–`F12`) at the bottom of the game window (clickable with mouse or triggered via `F1`–`F12`), including `F9` Controller/Keyboard toggle, `F11` Full Screen toggle, and `F12` Hi-Res/BBC View toggle.
 
-## Running on macOS (Apple Silicon / M3)
+## Download & Running on macOS (Apple Silicon / M3)
+
+### Prebuilt macOS App (Recommended)
+Download the latest release (`BBC_Repton_v0.4_macOS_AppleSilicon.zip`) from the [GitHub Releases](https://github.com/Redbreva/BBC_Repton/releases/tag/v0.4) page, unzip, and move `BBC Repton.app` to `/Applications`.
+
+### Build from Source
 
 ```bash
 cargo run --release
@@ -49,11 +56,11 @@ open "BBC Repton.app"
 
 ### Controller Controls (Xbox & PS5 DualSense / PS4 DualShock)
 
-Supports both Bluetooth (via macOS `GameController.framework`) and USB (`gilrs`). Automatically switches to Controller mode when connected; toggle anytime with **`F9`** (or click `F9` on the strip).
+Supports both Bluetooth (via macOS `GameController.framework`) and USB (`gilrs`). Automatically switches to Controller mode when connected; toggle anytime with **`F9`** (or click `F9` on the strip). Keyboard shortcut keys (`M`, `P`, `R`, `SPACE`, `RETURN`, etc.) remain active while using a controller.
 
-- **D-Pad / Left Stick**: Move Repton
+- **D-Pad / Left Stick**: Move Repton *(D-Pad for crisp digital taps; Left Stick tuned with a `0.40` null zone, smoothing, axis dominance, and hold debounce)*
 - **A / Cross**: Play / Resume / Close Map / Continue (`SPACE`)
 - **B / Circle**: Status / Pause Screen (`RETURN`)
 - **Start / Options**: Status / Pause (in game) or Play (on menus)
-- **Y / Triangle**: Toggle Mini-Map (Screens A–H)
+- **Y / Triangle**: Toggle Mini-Map (in-game & menu, Screens A–H)
 - **View / Share**: Kill Repton (`ESCAPE`)
