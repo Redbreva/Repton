@@ -5,7 +5,12 @@ mod audio;
 mod game;
 #[cfg(target_os = "macos")]
 mod gc_pad;
+mod hires;
 mod key_strip;
+#[cfg(target_os = "macos")]
+mod mac_font;
+#[cfg(target_os = "macos")]
+mod mac_icon;
 mod pad;
 mod video;
 
@@ -15,6 +20,7 @@ use minifb::{Key, KeyRepeat, MouseButton, MouseMode, Window, WindowOptions};
 
 use crate::audio::BbcAudio;
 use crate::game::{InputState, ReptonGame};
+use crate::hires::HiResRenderer;
 use crate::key_strip::{build_buttons, button_at, render_strip, StripAction};
 use crate::pad::Pad;
 use crate::video::{WIN_H, WIN_W};
@@ -31,6 +37,9 @@ fn main() {
     )
     .expect("Failed to open window");
 
+    #[cfg(target_os = "macos")]
+    mac_icon::set_dock_icon();
+
     // 50 Hz BBC Micro VSYNC cadence
     let frame_dt = Duration::from_micros(20_000);
     window.set_target_fps(50);
@@ -38,6 +47,8 @@ fn main() {
     let audio = BbcAudio::start();
     let mut game = ReptonGame::new();
     let mut pad = Pad::new();
+    let mut hires_renderer = HiResRenderer::new();
+    let mut hires_mode = false;
     let mut fb = vec![0u32; WIN_W * WIN_H];
 
     let mut prev_mouse_down = false;
@@ -57,6 +68,10 @@ fn main() {
         // Handle text input mode vs normal game/menu controls
         if game.is_text_entry() {
             handle_text_entry_keys(&window, &mut game, &audio);
+            if window.is_key_pressed(Key::F12, KeyRepeat::No) {
+                hires_mode = !hires_mode;
+                flash_btn = Some((11, 8));
+            }
         } else {
             let input = if let Some(pi) = pad_input {
                 pi
@@ -80,14 +95,14 @@ fn main() {
                 Key::F11,
                 Key::F12,
             ];
-            let strip_st = game.strip_state(pad.connected, pad.use_controller);
+            let strip_st = game.strip_state(pad.connected, pad.use_controller, hires_mode);
             let btns = build_buttons(&strip_st);
             for (idx, &k) in f_keys.iter().enumerate() {
                 if window.is_key_pressed(k, KeyRepeat::No) && btns[idx].enabled {
-                    if btns[idx].action == StripAction::ToggleController {
-                        pad.toggle_mode();
-                    } else {
-                        game.handle_strip_action(btns[idx].action, &audio);
+                    match btns[idx].action {
+                        StripAction::ToggleController => pad.toggle_mode(),
+                        StripAction::ToggleHiRes => hires_mode = !hires_mode,
+                        action => game.handle_strip_action(action, &audio),
                     }
                     flash_btn = Some((idx, 8));
                 }
@@ -101,13 +116,13 @@ fn main() {
         let mouse_down = window.get_mouse_down(MouseButton::Left);
         if mouse_down && !prev_mouse_down {
             if let Some(idx) = hover {
-                let strip_st = game.strip_state(pad.connected, pad.use_controller);
+                let strip_st = game.strip_state(pad.connected, pad.use_controller, hires_mode);
                 let btns = build_buttons(&strip_st);
                 if btns[idx].enabled {
-                    if btns[idx].action == StripAction::ToggleController {
-                        pad.toggle_mode();
-                    } else {
-                        game.handle_strip_action(btns[idx].action, &audio);
+                    match btns[idx].action {
+                        StripAction::ToggleController => pad.toggle_mode(),
+                        StripAction::ToggleHiRes => hires_mode = !hires_mode,
+                        action => game.handle_strip_action(action, &audio),
                     }
                     flash_btn = Some((idx, 8));
                 }
@@ -126,9 +141,13 @@ fn main() {
             None
         };
 
-        // Render BBC MODE 5 game screen + 12-key function strip
-        game.screen.present(&mut fb);
-        let strip_st = game.strip_state(pad.connected, pad.use_controller);
+        // Render BBC MODE 5 or 4x Hi-Res game screen + 12-key function strip
+        if hires_mode {
+            hires_renderer.render(&game, &mut fb);
+        } else {
+            game.screen.present(&mut fb);
+        }
+        let strip_st = game.strip_state(pad.connected, pad.use_controller, hires_mode);
         render_strip(&mut fb, &strip_st, hover, active_flash);
 
         window

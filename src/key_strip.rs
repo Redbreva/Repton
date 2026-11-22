@@ -30,7 +30,7 @@ pub enum StripAction {
     Restart,
     ToggleController,
     Unused,
-    HiResReserved,
+    ToggleHiRes,
 }
 
 pub struct StripButton {
@@ -52,6 +52,7 @@ pub struct StripState {
     pub on_map: bool,
     pub controller_connected: bool,
     pub use_controller: bool,
+    pub hires: bool,
 }
 
 pub fn build_buttons(st: &StripState) -> [StripButton; NUM_KEYS] {
@@ -152,11 +153,11 @@ pub fn build_buttons(st: &StripState) -> [StripButton; NUM_KEYS] {
         },
         StripButton {
             key_cap: "F12",
-            label1: "Hi-Res",
-            label2: "(Soon)",
-            action: StripAction::HiResReserved,
-            enabled: false,
-            active_on: false,
+            label1: if st.hires { "BBC" } else { "Hi-Res" },
+            label2: "View",
+            action: StripAction::ToggleHiRes,
+            enabled: true,
+            active_on: st.hires,
         },
     ]
 }

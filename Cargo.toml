@@ -8,6 +8,7 @@ description = "Superior Software Repton (1985 BBC Micro) — Authentic Standalon
 minifb = "0.27"
 cpal = "0.15"
 gilrs = "0.11.2"
+png = "0.17"
 
 [profile.release]
 lto = true

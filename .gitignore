@@ -1,3 +1,5 @@
 /target/
 reference/
+BBC Repton.app/
+__pycache__/
 .DS_Store

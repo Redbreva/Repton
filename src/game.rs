@@ -216,7 +216,49 @@ impl ReptonGame {
         self.lives == 3 && self.score == 0 && (self.time_left % 100) == 0 && self.time_left == 6000
     }
 
-    pub fn strip_state(&self, controller_connected: bool, use_controller: bool) -> StripState {
+    pub fn map_objects(&self) -> &[u8; 1024] {
+        &self.map
+    }
+
+    pub fn view_pos(&self) -> (u8, u8) {
+        (self.view_x, self.view_y)
+    }
+
+    pub fn repton_pose(&self) -> usize {
+        self.repton_pose
+    }
+
+    pub fn main_loop_counter(&self) -> u8 {
+        self.main_loop_counter
+    }
+
+    /// Returns active monsters as `(xpos, ypos, wait_counter)`.
+    pub fn active_monsters(&self) -> Vec<(u8, u8, u8)> {
+        self.monsters
+            .iter()
+            .filter(|m| m.active)
+            .map(|m| (m.xpos, m.ypos, m.wait_counter))
+            .collect()
+    }
+
+    /// Returns high score entries as `(score, name)`.
+    pub fn high_scores_list(&self) -> Vec<(u32, &str)> {
+        self.high_scores
+            .iter()
+            .map(|e| (e.score, e.name.as_str()))
+            .collect()
+    }
+
+    pub fn is_flashing_white(&self) -> bool {
+        self.screen.palette[0] == 7
+    }
+
+    pub fn strip_state(
+        &self,
+        controller_connected: bool,
+        use_controller: bool,
+        hires: bool,
+    ) -> StripState {
         StripState {
             sound_on: self.sound_on,
             music_on: self.music_on,
@@ -227,6 +269,7 @@ impl ReptonGame {
             on_map: matches!(self.mode, GameMode::MiniMap),
             controller_connected,
             use_controller,
+            hires,
         }
     }
 
@@ -310,7 +353,7 @@ impl ReptonGame {
                 audio.flush_all();
                 self.restart_game();
             }
-            StripAction::ToggleController | StripAction::Unused | StripAction::HiResReserved => {}
+            StripAction::ToggleController | StripAction::ToggleHiRes | StripAction::Unused => {}
         }
     }
 
@@ -1688,21 +1731,23 @@ mod tests {
     }
 
     #[test]
-    fn function_key_strip_has_12_keys_and_f12_reserved() {
+    fn function_key_strip_has_12_keys_and_f12_hires_toggle() {
         let g = ReptonGame::new();
-        let btns = build_buttons(&g.strip_state(false, false));
+        let btns = build_buttons(&g.strip_state(false, false, false));
         assert_eq!(btns.len(), NUM_KEYS);
         assert_eq!(NUM_KEYS, 12);
         assert_eq!(btns[0].key_cap, "F1");
         assert_eq!(btns[8].key_cap, "F9");
         assert_eq!(btns[8].action, StripAction::ToggleController);
         assert!(!btns[8].enabled);
-        let btns_pad = build_buttons(&g.strip_state(true, true));
+        let btns_pad = build_buttons(&g.strip_state(true, true, true));
         assert!(btns_pad[8].enabled);
         assert!(btns_pad[8].active_on);
         assert_eq!(btns[11].key_cap, "F12");
-        assert_eq!(btns[11].action, StripAction::HiResReserved);
-        assert!(!btns[11].enabled);
+        assert_eq!(btns[11].action, StripAction::ToggleHiRes);
+        assert!(btns[11].enabled);
+        assert!(!btns[11].active_on);
+        assert!(btns_pad[11].active_on);
     }
 
     #[test]
@@ -1710,7 +1755,7 @@ mod tests {
         let g = ReptonGame::new();
         let mut fb = vec![0u32; WIN_W * WIN_H];
         g.screen.present(&mut fb);
-        render_strip(&mut fb, &g.strip_state(true, true), None, None);
+        render_strip(&mut fb, &g.strip_state(true, true, false), None, None);
         let game_lit = fb[..WIN_W * crate::video::GAME_H]
             .iter()
             .filter(|&&p| p != 0)
@@ -1732,5 +1777,26 @@ mod tests {
         g.unlock_all_safes();
         assert_eq!(g.map[5 * 32 + 5], OBJ_DIAMOND);
         assert_eq!(g.map[10 * 32 + 12], OBJ_DIAMOND);
+    }
+
+    #[test]
+    fn hires_renderer_loads_all_sprites_and_renders_with_macos_fonts() {
+        let mut g = ReptonGame::new();
+        let mut hr = crate::hires::HiResRenderer::new();
+        let mut fb = vec![0u32; WIN_W * WIN_H];
+        hr.render(&g, &mut fb);
+        let status_lit = fb[..WIN_W * crate::video::GAME_H]
+            .iter()
+            .filter(|&&p| p != 0)
+            .count();
+        assert!(status_lit > 100_000, "Hi-Res status screen should render");
+
+        g.mode = GameMode::Playing;
+        hr.render(&g, &mut fb);
+        let play_lit = fb[..WIN_W * crate::video::GAME_H]
+            .iter()
+            .filter(|&&p| p != 0)
+            .count();
+        assert!(play_lit > 100_000, "Hi-Res playfield should render");
     }
 }
