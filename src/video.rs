@@ -126,6 +126,19 @@ impl BbcScreen {
         }
     }
 
+    /// Draw a bright MODE 5 player position marker (cyan/yellow diamond) at cell `(x, y)`.
+    pub fn draw_minimap_marker(&mut self, x: usize, y: usize, bright: bool) {
+        // MODE 5 pixel encoding: high nibble = bit 1, low nibble = bit 0 of 4 pixels per byte.
+        // 0xFF = all 4 pixels colour 3 (Cyan); 0xF0 = colour 2 (Yellow).
+        const BRIGHT_ROWS: [u8; 8] = [0x66, 0xFF, 0xFF, 0xF0, 0xF0, 0xFF, 0xFF, 0x66];
+        const DIM_ROWS: [u8; 8] = [0x60, 0xF0, 0x99, 0x00, 0x00, 0x99, 0xF0, 0x60];
+        let pattern = if bright { &BRIGHT_ROWS } else { &DIM_ROWS };
+        let dst = self.cell_offset(x, y);
+        for (i, &b) in pattern.iter().enumerate() {
+            self.vram[(dst + i) & 0x1FFF] = b;
+        }
+    }
+
     /// Draw a 4×4 sprite from `SPRITE_RAM` starting at `sprite_offset` (rows separated by `0x140`)
     /// at screen cell coordinates `(sx, sy)`, clipped to the 32×32 visible screen.
     pub fn draw_sprite_4x4(&mut self, sx: isize, sy: isize, sprite_offset: usize) {

@@ -7,11 +7,20 @@
 use crate::assets::{PASSWORDS, SCREEN_COLOURS};
 use crate::game::{GameMode, ReptonGame};
 use crate::mac_font::{MacFontRenderer, TextAlign};
-use crate::video::{GAME_H, WIN_W};
+use crate::video::{GAME_H, WIN_H, WIN_W};
 
-const VIEW_X0: isize = (WIN_W as isize - 768) / 2; // 96
-const OBJ_PX: usize = 96; // 8 objects across 768px = 96px per 4x4 object (24px per tile)
-const TILE_PX: isize = 24;
+/// 2× Retina super-sampled framebuffer dimensions for Hi-Res mode (`1920 × 1664`).
+/// Gives native 1:1 Retina sharpness in windowed mode and razor-sharp CoreText
+/// typography and 3D sprites in Full Screen.
+pub const HIRES_SCALE: usize = 2;
+pub const HIRES_W: usize = WIN_W * HIRES_SCALE; // 1920
+pub const HIRES_GAME_H: usize = GAME_H * HIRES_SCALE; // 1536
+pub const HIRES_H: usize = WIN_H * HIRES_SCALE; // 1664
+
+const VIEW_X0: isize = 96 * HIRES_SCALE as isize; // 192
+const PLAYFIELD_PX: usize = 768 * HIRES_SCALE; // 1536
+const OBJ_PX: usize = 96 * HIRES_SCALE; // 192px per 4x4 object (48px per tile)
+const TILE_PX: isize = 24 * HIRES_SCALE as isize; // 48
 
 #[derive(Clone)]
 struct RgbaImage {
@@ -153,7 +162,7 @@ impl RgbaImage {
         }
         for sy in sy_start..sy_end {
             let dy = (dy0 + sy as isize) as usize;
-            let dst_row = dy * WIN_W;
+            let dst_row = dy * HIRES_W;
             let src_row = sy * self.w;
             for sx in sx_start..sx_end {
                 let p = self.px[src_row + sx];
@@ -180,8 +189,10 @@ impl RgbaImage {
 pub struct HiResRenderer {
     /// 4 level colour variants (0=Red, 1=Blue, 2=Magenta, 3=Cyan) × 31 objects (0x00..0x1E) at 96×96
     objects: [Vec<RgbaImage>; 4],
-    /// 31 objects at 24×24 for the Hi-Res mini-map
+    /// 31 objects at 48×48 for the Hi-Res mini-map
     minimap_objects: Vec<RgbaImage>,
+    /// Repton standing icon at 48×48 for the Hi-Res mini-map position marker
+    minimap_repton: RgbaImage,
     /// 16 Repton & explosion poses at 96×96
     repton_poses: Vec<RgbaImage>,
     /// Cracked egg, monster standing, monster left, monster right at 96×96
@@ -244,7 +255,7 @@ impl HiResRenderer {
             .collect();
         let minimap_objects: Vec<RgbaImage> = raw_objs
             .iter()
-            .map(|(p, b)| RgbaImage::load(p, b).scaled(24, 24))
+            .map(|(p, b)| RgbaImage::load(p, b).scaled(24 * HIRES_SCALE, 24 * HIRES_SCALE))
             .collect();
 
         let make_variant = |phys: u8| -> Vec<RgbaImage> {
@@ -290,6 +301,11 @@ impl HiResRenderer {
             .iter()
             .map(|(p, b)| RgbaImage::load(p, b).scaled(OBJ_PX, OBJ_PX))
             .collect();
+        let minimap_repton = RgbaImage::load(
+            "assets/sprites/repton_stand.png",
+            include_bytes!("../assets/sprites/repton_stand.png"),
+        )
+        .scaled(24 * HIRES_SCALE, 24 * HIRES_SCALE);
 
         let egg_cracked = RgbaImage::load(
             "assets/sprites/egg_cracked.png",
@@ -312,18 +328,22 @@ impl HiResRenderer {
         )
         .scaled(OBJ_PX, OBJ_PX);
 
-        let logo_banner = RgbaImage::load(
+        let logo_raw = RgbaImage::load(
             "assets/screens/repton_logo.png",
             include_bytes!("../assets/screens/repton_logo.png"),
         );
-        let finished_banner = RgbaImage::load(
+        let logo_banner = logo_raw.scaled(logo_raw.w * HIRES_SCALE, logo_raw.h * HIRES_SCALE);
+        let finished_raw = RgbaImage::load(
             "assets/screens/repton_finished.png",
             include_bytes!("../assets/screens/repton_finished.png"),
         );
+        let finished_banner =
+            finished_raw.scaled(finished_raw.w * HIRES_SCALE, finished_raw.h * HIRES_SCALE);
 
         Self {
             objects,
             minimap_objects,
+            minimap_repton,
             repton_poses,
             egg_cracked,
             monster_stand,
@@ -358,7 +378,7 @@ impl HiResRenderer {
                 self.render_playfield(game, fb, 32);
                 // Smooth darken fade proportional to dissolve progress
                 let keep = (passes_left as u32 * 18).min(255);
-                for px in fb[..WIN_W * GAME_H].iter_mut() {
+                for px in fb[..HIRES_W * HIRES_GAME_H].iter_mut() {
                     let r = (((*px >> 16) & 0xFF) * keep) / 255;
                     let g = (((*px >> 8) & 0xFF) * keep) / 255;
                     let b = ((*px & 0xFF) * keep) / 255;
@@ -376,22 +396,55 @@ impl HiResRenderer {
         }
     }
 
+    /// Draw native macOS CoreText text using logical `960 × 768` coordinates,
+    /// rasterized natively at 2× Retina resolution (`1920 × 1536`).
+    #[allow(clippy::too_many_arguments)]
+    fn draw_text_2x(
+        &mut self,
+        fb: &mut [u32],
+        text: &str,
+        x: isize,
+        y: isize,
+        size: f32,
+        bold: bool,
+        rgb: u32,
+        align: TextAlign,
+        shadow: bool,
+    ) {
+        self.font.draw_text(
+            fb,
+            HIRES_W,
+            HIRES_GAME_H,
+            text,
+            x * HIRES_SCALE as isize,
+            y * HIRES_SCALE as isize,
+            size * HIRES_SCALE as f32,
+            bold,
+            rgb,
+            align,
+            shadow,
+        );
+    }
+
     fn fill_backdrop_gradient(&self, fb: &mut [u32], top: [u8; 3], bot: [u8; 3]) {
-        for y in 0..GAME_H {
-            let t = y as f32 / (GAME_H - 1) as f32;
+        for y in 0..HIRES_GAME_H {
+            let t = y as f32 / (HIRES_GAME_H - 1) as f32;
             let r = (top[0] as f32 * (1.0 - t) + bot[0] as f32 * t) as u32;
             let g = (top[1] as f32 * (1.0 - t) + bot[1] as f32 * t) as u32;
             let b = (top[2] as f32 * (1.0 - t) + bot[2] as f32 * t) as u32;
             let col = (r << 16) | (g << 8) | b;
-            fb[y * WIN_W..(y + 1) * WIN_W].fill(col);
+            fb[y * HIRES_W..(y + 1) * HIRES_W].fill(col);
         }
     }
 
+    /// Fill rectangle given in logical `960 × 768` coordinates (scaled by `HIRES_SCALE`).
     fn fill_rect(fb: &mut [u32], x0: usize, y0: usize, w: usize, h: usize, col: u32) {
-        let x1 = (x0 + w).min(WIN_W);
-        let y1 = (y0 + h).min(GAME_H);
-        for y in y0..y1 {
-            fb[y * WIN_W + x0..y * WIN_W + x1].fill(col);
+        let sx0 = (x0 * HIRES_SCALE).min(HIRES_W);
+        let sy0 = (y0 * HIRES_SCALE).min(HIRES_GAME_H);
+        let sx1 = ((x0 + w) * HIRES_SCALE).min(HIRES_W);
+        let sy1 = ((y0 + h) * HIRES_SCALE).min(HIRES_GAME_H);
+        for y in sy0..sy1 {
+            fb[y * HIRES_W + sx0..y * HIRES_W + sx1].fill(col);
         }
     }
 
@@ -403,13 +456,14 @@ impl HiResRenderer {
     }
 
     fn render_playfield(&mut self, game: &ReptonGame, fb: &mut [u32], visible_rows: usize) {
-        // Dark cavern frame in 96px side margins
-        for y in 0..GAME_H {
-            let row = &mut fb[y * WIN_W..(y + 1) * WIN_W];
-            row[..96].fill(0x000E_111A);
-            row[96 + 768..WIN_W].fill(0x000E_111A);
+        // Dark cavern frame in side margins
+        let margin = VIEW_X0 as usize;
+        for y in 0..HIRES_GAME_H {
+            let row = &mut fb[y * HIRES_W..(y + 1) * HIRES_W];
+            row[..margin].fill(0x000E_111A);
+            row[margin + PLAYFIELD_PX..HIRES_W].fill(0x000E_111A);
         }
-        // Subtle gold border around the 768x768 playfield
+        // Subtle border around the playfield
         Self::fill_rect(fb, 94, 0, 2, GAME_H, 0x003A_4258);
         Self::fill_rect(fb, 96 + 768, 0, 2, GAME_H, 0x003A_4258);
 
@@ -425,7 +479,7 @@ impl HiResRenderer {
         let vx = (vx_u8 as i8) as isize;
         let vy = (vy_u8 as i8) as isize;
         let clip_x0 = VIEW_X0;
-        let clip_x1 = VIEW_X0 + 768;
+        let clip_x1 = VIEW_X0 + PLAYFIELD_PX as isize;
         let clip_y0 = 0isize;
         let clip_y1 = (visible_rows.min(32) as isize) * TILE_PX;
 
@@ -485,30 +539,31 @@ impl HiResRenderer {
     }
 
     fn render_status(&mut self, game: &ReptonGame, fb: &mut [u32]) {
+        let s = HIRES_SCALE as isize;
+        let hw = HIRES_W as isize;
+        let hh = HIRES_GAME_H as isize;
         self.fill_backdrop_gradient(fb, [18, 28, 52], [10, 14, 26]);
 
         // Decorative brick pillars on left/right
         let brick = &self.objects[0][0x16];
         for row in 0..8usize {
             let y = (row * OBJ_PX) as isize;
-            brick.blit_clipped(fb, -44, y, 0, 0, 52, GAME_H as isize);
-            brick.blit_clipped(fb, WIN_W as isize - 52, y, WIN_W as isize - 52, 0, WIN_W as isize, GAME_H as isize);
+            brick.blit_clipped(fb, -44 * s, y, 0, 0, 52 * s, hh);
+            brick.blit_clipped(fb, hw - 52 * s, y, hw - 52 * s, 0, hw, hh);
         }
 
         // Illustrated metallic REPTON logo banner
-        self.logo_banner.blit_clipped(fb, 96, 14, 0, 0, WIN_W as isize, GAME_H as isize);
+        self.logo_banner.blit_clipped(fb, 96 * s, 14 * s, 0, 0, hw, hh);
 
         // Decorative sprites flanking the status panel (flyer style!)
-        self.repton_poses[10].blit_clipped(fb, 108, 280, 0, 0, WIN_W as isize, GAME_H as isize);
-        self.objects[0][0x1E].blit_clipped(fb, 108, 410, 0, 0, WIN_W as isize, GAME_H as isize);
-        self.objects[0][0x1D].blit_clipped(fb, 756, 280, 0, 0, WIN_W as isize, GAME_H as isize);
-        self.monster_left.blit_clipped(fb, 756, 410, 0, 0, WIN_W as isize, GAME_H as isize);
+        self.repton_poses[10].blit_clipped(fb, 108 * s, 280 * s, 0, 0, hw, hh);
+        self.objects[0][0x1E].blit_clipped(fb, 108 * s, 410 * s, 0, 0, hw, hh);
+        self.objects[0][0x1D].blit_clipped(fb, 756 * s, 280 * s, 0, 0, hw, hh);
+        self.monster_left.blit_clipped(fb, 756 * s, 410 * s, 0, 0, hw, hh);
 
-        // Subtitle in native macOS font
-        self.font.draw_text(
+        // Subtitle in native macOS font (2× Retina crisp)
+        self.draw_text_2x(
             fb,
-            WIN_W,
-            GAME_H,
             "By Superior Software",
             WIN_W as isize / 2,
             216,
@@ -543,10 +598,8 @@ impl HiResRenderer {
 
         for (i, (label, val, hint)) in rows.iter().enumerate() {
             let y = 266 + (i as isize) * 35;
-            self.font.draw_text(
+            self.draw_text_2x(
                 fb,
-                WIN_W,
-                GAME_H,
                 &format!("{} :", label),
                 420,
                 y,
@@ -556,10 +609,8 @@ impl HiResRenderer {
                 TextAlign::Right,
                 true,
             );
-            self.font.draw_text(
+            self.draw_text_2x(
                 fb,
-                WIN_W,
-                GAME_H,
                 val,
                 442,
                 y,
@@ -570,10 +621,8 @@ impl HiResRenderer {
                 true,
             );
             if !hint.is_empty() {
-                self.font.draw_text(
+                self.draw_text_2x(
                     fb,
-                    WIN_W,
-                    GAME_H,
                     hint,
                     708,
                     y + 2,
@@ -586,7 +635,7 @@ impl HiResRenderer {
             }
         }
 
-        // Bottom control hints in crisp macOS native font
+        // Bottom control hints in crisp 2× Retina macOS native font
         let prompt4 = if game.is_new_game_unstarted() {
             "Press P to enter password"
         } else {
@@ -599,10 +648,8 @@ impl HiResRenderer {
             (prompt4, 0x0094_E8A8),
         ];
         for (i, (text, col)) in hints.iter().enumerate() {
-            self.font.draw_text(
+            self.draw_text_2x(
                 fb,
-                WIN_W,
-                GAME_H,
                 text,
                 WIN_W as isize / 2,
                 610 + (i as isize) * 34,
@@ -616,6 +663,7 @@ impl HiResRenderer {
     }
 
     fn render_minimap(&mut self, game: &ReptonGame, fb: &mut [u32]) {
+        let mm_tile = 24 * HIRES_SCALE;
         Self::fill_rect(fb, 0, 0, WIN_W, GAME_H, 0x000E_111A);
         Self::fill_rect(fb, 96, 0, 768, GAME_H, 0x0010_1828);
         let map = game.map_objects();
@@ -625,22 +673,45 @@ impl HiResRenderer {
                 if obj < 31 {
                     self.minimap_objects[obj].blit_clipped(
                         fb,
-                        VIEW_X0 + (x * 24) as isize,
-                        (y * 24) as isize,
+                        VIEW_X0 + (x * mm_tile) as isize,
+                        (y * mm_tile) as isize,
                         VIEW_X0,
                         0,
-                        VIEW_X0 + 768,
-                        GAME_H as isize,
+                        VIEW_X0 + PLAYFIELD_PX as isize,
+                        HIRES_GAME_H as isize,
                     );
                 }
             }
         }
+        // Draw pulsing current position marker (Repton icon + bright glowing reticle)
+        let (rx, ry) = game.repton_map_pos();
+        let blink = (game.main_loop_counter() & 0x10) == 0;
+        let mx = VIEW_X0 + (rx * mm_tile) as isize;
+        let my = (ry * mm_tile) as isize;
+        let lx = 96 + rx * 24;
+        let ly = ry * 24;
+        // Soft highlight fill behind Repton so he pops against any wall/earth/empty tile
+        let bg_col = if blink { 0x0024_3C5A } else { 0x0018_283E };
+        Self::fill_rect(fb, lx, ly, 24, 24, bg_col);
+        self.minimap_repton.blit_clipped(
+            fb,
+            mx,
+            my,
+            VIEW_X0,
+            0,
+            VIEW_X0 + PLAYFIELD_PX as isize,
+            HIRES_GAME_H as isize,
+        );
+        let ring_col = if blink { 0x00FF_E848 } else { 0x0052_F0FF };
+        Self::stroke_rect(fb, lx.saturating_sub(2), ly.saturating_sub(2), 28, 28, ring_col);
+        if blink {
+            Self::stroke_rect(fb, lx.saturating_sub(4), ly.saturating_sub(4), 32, 32, 0x00FF_FFFF);
+        }
+
         // Subtle label in left/right margin
         let title = format!("MAP {}", (b'A' + game.level as u8) as char);
-        self.font.draw_text(
+        self.draw_text_2x(
             fb,
-            WIN_W,
-            GAME_H,
             &title,
             48,
             340,
@@ -650,10 +721,8 @@ impl HiResRenderer {
             TextAlign::Center,
             true,
         );
-        self.font.draw_text(
+        self.draw_text_2x(
             fb,
-            WIN_W,
-            GAME_H,
             "SPACE",
             WIN_W as isize - 48,
             340,
@@ -666,13 +735,14 @@ impl HiResRenderer {
     }
 
     fn render_password(&mut self, game: &ReptonGame, fb: &mut [u32], feedback: Option<bool>) {
+        let s = HIRES_SCALE as isize;
+        let hw = HIRES_W as isize;
+        let hh = HIRES_GAME_H as isize;
         self.fill_backdrop_gradient(fb, [18, 28, 52], [10, 14, 26]);
-        self.logo_banner.blit_clipped(fb, 96, 28, 0, 0, WIN_W as isize, GAME_H as isize);
+        self.logo_banner.blit_clipped(fb, 96 * s, 28 * s, 0, 0, hw, hh);
 
-        self.font.draw_text(
+        self.draw_text_2x(
             fb,
-            WIN_W,
-            GAME_H,
             "Enter password:",
             WIN_W as isize / 2,
             280,
@@ -687,10 +757,8 @@ impl HiResRenderer {
         Self::stroke_rect(fb, 240, 340, 480, 62, 0x006A_8EC8);
 
         let display = format!("{}_", game.text_buf);
-        self.font.draw_text(
+        self.draw_text_2x(
             fb,
-            WIN_W,
-            GAME_H,
             &display,
             WIN_W as isize / 2,
             354,
@@ -707,10 +775,8 @@ impl HiResRenderer {
             } else {
                 ("Password not recognised".to_string(), 0x00FF_6858)
             };
-            self.font.draw_text(
+            self.draw_text_2x(
                 fb,
-                WIN_W,
-                GAME_H,
                 &msg,
                 WIN_W as isize / 2,
                 448,
@@ -724,13 +790,14 @@ impl HiResRenderer {
     }
 
     fn render_high_score_entry(&mut self, game: &ReptonGame, fb: &mut [u32]) {
+        let s = HIRES_SCALE as isize;
+        let hw = HIRES_W as isize;
+        let hh = HIRES_GAME_H as isize;
         self.fill_backdrop_gradient(fb, [18, 28, 52], [10, 14, 26]);
-        self.logo_banner.blit_clipped(fb, 96, 36, 0, 0, WIN_W as isize, GAME_H as isize);
+        self.logo_banner.blit_clipped(fb, 96 * s, 36 * s, 0, 0, hw, hh);
 
-        self.font.draw_text(
+        self.draw_text_2x(
             fb,
-            WIN_W,
-            GAME_H,
             "Congratulations! Enter your name:",
             WIN_W as isize / 2,
             300,
@@ -745,10 +812,8 @@ impl HiResRenderer {
         Self::stroke_rect(fb, 220, 370, 520, 64, 0x0082_E898);
 
         let display = format!("{}_", game.text_buf);
-        self.font.draw_text(
+        self.draw_text_2x(
             fb,
-            WIN_W,
-            GAME_H,
             &display,
             WIN_W as isize / 2,
             384,
@@ -761,13 +826,14 @@ impl HiResRenderer {
     }
 
     fn render_high_score_table(&mut self, game: &ReptonGame, fb: &mut [u32]) {
+        let s = HIRES_SCALE as isize;
+        let hw = HIRES_W as isize;
+        let hh = HIRES_GAME_H as isize;
         self.fill_backdrop_gradient(fb, [18, 28, 52], [10, 14, 26]);
-        self.logo_banner.blit_clipped(fb, 96, 16, 0, 0, WIN_W as isize, GAME_H as isize);
+        self.logo_banner.blit_clipped(fb, 96 * s, 16 * s, 0, 0, hw, hh);
 
-        self.font.draw_text(
+        self.draw_text_2x(
             fb,
-            WIN_W,
-            GAME_H,
             "By Superior Software — High Scores",
             WIN_W as isize / 2,
             218,
@@ -783,10 +849,8 @@ impl HiResRenderer {
 
         for (i, (sc, name)) in game.high_scores_list().into_iter().take(8).enumerate() {
             let y = 276 + (i as isize) * 42;
-            self.font.draw_text(
+            self.draw_text_2x(
                 fb,
-                WIN_W,
-                GAME_H,
                 &format!("{}.", i + 1),
                 212,
                 y,
@@ -796,10 +860,8 @@ impl HiResRenderer {
                 TextAlign::Left,
                 true,
             );
-            self.font.draw_text(
+            self.draw_text_2x(
                 fb,
-                WIN_W,
-                GAME_H,
                 &format!("{}", sc),
                 350,
                 y,
@@ -809,10 +871,8 @@ impl HiResRenderer {
                 TextAlign::Right,
                 true,
             );
-            self.font.draw_text(
+            self.draw_text_2x(
                 fb,
-                WIN_W,
-                GAME_H,
                 name,
                 384,
                 y,
@@ -824,10 +884,8 @@ impl HiResRenderer {
             );
         }
 
-        self.font.draw_text(
+        self.draw_text_2x(
             fb,
-            WIN_W,
-            GAME_H,
             &format!("Last Score : {}", game.score),
             WIN_W as isize / 2,
             646,
@@ -837,10 +895,8 @@ impl HiResRenderer {
             TextAlign::Center,
             true,
         );
-        self.font.draw_text(
+        self.draw_text_2x(
             fb,
-            WIN_W,
-            GAME_H,
             "Press SPACE BAR to play",
             WIN_W as isize / 2,
             694,
@@ -853,24 +909,25 @@ impl HiResRenderer {
     }
 
     fn render_completed(&mut self, game: &ReptonGame, fb: &mut [u32]) {
+        let s = HIRES_SCALE as isize;
+        let hw = HIRES_W as isize;
+        let hh = HIRES_GAME_H as isize;
         self.fill_backdrop_gradient(fb, [20, 32, 62], [10, 14, 28]);
         self.finished_banner
-            .blit_clipped(fb, 96, 80, 0, 0, WIN_W as isize, GAME_H as isize);
+            .blit_clipped(fb, 96 * s, 80 * s, 0, 0, hw, hh);
 
         // Celebratory Repton + Diamonds
-        self.repton_poses[10].blit_clipped(fb, 432, 290, 0, 0, WIN_W as isize, GAME_H as isize);
-        self.objects[0][0x1E].blit_clipped(fb, 280, 290, 0, 0, WIN_W as isize, GAME_H as isize);
-        self.objects[0][0x1E].blit_clipped(fb, 584, 290, 0, 0, WIN_W as isize, GAME_H as isize);
+        self.repton_poses[10].blit_clipped(fb, 432 * s, 290 * s, 0, 0, hw, hh);
+        self.objects[0][0x1E].blit_clipped(fb, 280 * s, 290 * s, 0, 0, hw, hh);
+        self.objects[0][0x1E].blit_clipped(fb, 584 * s, 290 * s, 0, 0, hw, hh);
 
         let msg = if game.started_on_level == 0 {
             "Amazing! Now try again."
         } else {
             "Well done. Now do that from the very start of screen one."
         };
-        self.font.draw_text(
+        self.draw_text_2x(
             fb,
-            WIN_W,
-            GAME_H,
             msg,
             WIN_W as isize / 2,
             450,
@@ -880,10 +937,8 @@ impl HiResRenderer {
             TextAlign::Center,
             true,
         );
-        self.font.draw_text(
+        self.draw_text_2x(
             fb,
-            WIN_W,
-            GAME_H,
             "Press SPACE to continue",
             WIN_W as isize / 2,
             620,
@@ -898,10 +953,8 @@ impl HiResRenderer {
     fn draw_overlay_banner(&mut self, fb: &mut [u32], text: &str, color: u32) {
         Self::fill_rect(fb, 280, 332, 400, 96, 0x0014_1828);
         Self::stroke_rect(fb, 280, 332, 400, 96, color);
-        self.font.draw_text(
+        self.draw_text_2x(
             fb,
-            WIN_W,
-            GAME_H,
             text,
             WIN_W as isize / 2,
             358,

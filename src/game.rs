@@ -151,6 +151,7 @@ pub struct ReptonGame {
     music_rate_cycle: u8,
     music_note_idx: u8,
     music_enabled: bool,
+    map_return_to_play: bool,
 
     // Text input buffer (for Password / High Score name, max 22 chars)
     pub text_buf: String,
@@ -197,6 +198,7 @@ impl ReptonGame {
             music_rate_cycle: 0xFF,
             music_note_idx: 0xFF,
             music_enabled: false,
+            map_return_to_play: false,
             text_buf: String::new(),
             high_scores,
             restart_hides_hs: true,
@@ -222,6 +224,13 @@ impl ReptonGame {
 
     pub fn view_pos(&self) -> (u8, u8) {
         (self.view_x, self.view_y)
+    }
+
+    /// Repton's current `(x, y)` cell on the 32×32 object map (`0..32`).
+    pub fn repton_map_pos(&self) -> (usize, usize) {
+        let ox = (self.view_x.wrapping_add(15) >> 2) as usize;
+        let oy = (self.view_y.wrapping_add(15) >> 2) as usize;
+        (ox.min(31), oy.min(31))
     }
 
     pub fn repton_pose(&self) -> usize {
@@ -257,6 +266,7 @@ impl ReptonGame {
         &self,
         controller_connected: bool,
         use_controller: bool,
+        fullscreen: bool,
         hires: bool,
     ) -> StripState {
         StripState {
@@ -269,6 +279,7 @@ impl ReptonGame {
             on_map: matches!(self.mode, GameMode::MiniMap),
             controller_connected,
             use_controller,
+            fullscreen,
             hires,
         }
     }
@@ -281,10 +292,7 @@ impl ReptonGame {
         match action {
             StripAction::PlaySpace => match self.mode {
                 GameMode::Status => self.start_or_resume_from_status(audio),
-                GameMode::MiniMap => {
-                    self.render_status_screen();
-                    self.mode = GameMode::Status;
-                }
+                GameMode::MiniMap => self.close_minimap(),
                 GameMode::HighScoreTable => {
                     self.start_fresh_game(false);
                 }
@@ -307,15 +315,19 @@ impl ReptonGame {
             StripAction::ShowMap => {
                 if self.level < 8 {
                     match self.mode {
-                        GameMode::Status | GameMode::Playing => {
+                        GameMode::Status => {
+                            self.map_return_to_play = false;
                             self.music_enabled = false;
                             audio.flush_all();
                             self.begin_dissolve(DissolveTarget::MiniMap);
                         }
-                        GameMode::MiniMap => {
-                            self.render_status_screen();
-                            self.mode = GameMode::Status;
+                        GameMode::Playing => {
+                            self.map_return_to_play = true;
+                            self.music_enabled = false;
+                            audio.flush_all();
+                            self.begin_dissolve(DissolveTarget::MiniMap);
                         }
+                        GameMode::MiniMap => self.close_minimap(),
                         _ => {}
                     }
                 }
@@ -353,7 +365,10 @@ impl ReptonGame {
                 audio.flush_all();
                 self.restart_game();
             }
-            StripAction::ToggleController | StripAction::ToggleHiRes | StripAction::Unused => {}
+            StripAction::ToggleController
+            | StripAction::ToggleFullscreen
+            | StripAction::ToggleHiRes
+            | StripAction::Unused => {}
         }
     }
 
@@ -527,6 +542,7 @@ impl ReptonGame {
                 if input.password_pressed && self.is_new_game_unstarted() {
                     self.enter_password_screen();
                 } else if input.map_pressed && self.level < 8 {
+                    self.map_return_to_play = false;
                     self.begin_dissolve(DissolveTarget::MiniMap);
                 } else if input.escape_pressed {
                     self.begin_kill_repton(audio);
@@ -627,6 +643,13 @@ impl ReptonGame {
                     self.music_enabled = false;
                     audio.flush_all();
                     self.begin_dissolve(DissolveTarget::Status);
+                    return;
+                }
+                if input.map_pressed && self.level < 8 {
+                    self.map_return_to_play = true;
+                    self.music_enabled = false;
+                    audio.flush_all();
+                    self.begin_dissolve(DissolveTarget::MiniMap);
                     return;
                 }
                 if input.escape_pressed {
@@ -734,9 +757,17 @@ impl ReptonGame {
             }
 
             GameMode::MiniMap => {
-                if input.space_pressed || input.map_pressed || input.return_pressed {
+                self.main_loop_counter = self.main_loop_counter.wrapping_add(1);
+                let (rx, ry) = self.repton_map_pos();
+                let blink = (self.main_loop_counter & 0x10) == 0;
+                self.screen.draw_minimap_marker(rx, ry, blink);
+
+                if input.return_pressed {
+                    self.map_return_to_play = false;
                     self.render_status_screen();
                     self.mode = GameMode::Status;
+                } else if input.space_pressed || input.map_pressed {
+                    self.close_minimap();
                 }
             }
 
@@ -1622,6 +1653,16 @@ impl ReptonGame {
         self.screen.write_str(19, 26, PASSWORDS[self.level % 12]);
     }
 
+    fn close_minimap(&mut self) {
+        if self.map_return_to_play {
+            self.map_return_to_play = false;
+            self.begin_dissolve(DissolveTarget::LevelDraw);
+        } else {
+            self.render_status_screen();
+            self.mode = GameMode::Status;
+        }
+    }
+
     fn render_minimap(&mut self) {
         self.screen.clear();
         self.screen.set_minimap_palette();
@@ -1632,6 +1673,8 @@ impl ReptonGame {
                 self.screen.draw_tile(x, y, tile);
             }
         }
+        let (rx, ry) = self.repton_map_pos();
+        self.screen.draw_minimap_marker(rx, ry, true);
     }
 
     fn enter_password_screen(&mut self) {
@@ -1731,18 +1774,23 @@ mod tests {
     }
 
     #[test]
-    fn function_key_strip_has_12_keys_and_f12_hires_toggle() {
+    fn function_key_strip_has_12_keys_and_f11_f12_toggles() {
         let g = ReptonGame::new();
-        let btns = build_buttons(&g.strip_state(false, false, false));
+        let btns = build_buttons(&g.strip_state(false, false, false, false));
         assert_eq!(btns.len(), NUM_KEYS);
         assert_eq!(NUM_KEYS, 12);
         assert_eq!(btns[0].key_cap, "F1");
         assert_eq!(btns[8].key_cap, "F9");
         assert_eq!(btns[8].action, StripAction::ToggleController);
         assert!(!btns[8].enabled);
-        let btns_pad = build_buttons(&g.strip_state(true, true, true));
+        let btns_pad = build_buttons(&g.strip_state(true, true, true, true));
         assert!(btns_pad[8].enabled);
         assert!(btns_pad[8].active_on);
+        assert_eq!(btns[10].key_cap, "F11");
+        assert_eq!(btns[10].action, StripAction::ToggleFullscreen);
+        assert!(btns[10].enabled);
+        assert!(!btns[10].active_on);
+        assert!(btns_pad[10].active_on);
         assert_eq!(btns[11].key_cap, "F12");
         assert_eq!(btns[11].action, StripAction::ToggleHiRes);
         assert!(btns[11].enabled);
@@ -1755,7 +1803,7 @@ mod tests {
         let g = ReptonGame::new();
         let mut fb = vec![0u32; WIN_W * WIN_H];
         g.screen.present(&mut fb);
-        render_strip(&mut fb, &g.strip_state(true, true, false), None, None);
+        render_strip(&mut fb, &g.strip_state(true, true, false, false), None, None);
         let game_lit = fb[..WIN_W * crate::video::GAME_H]
             .iter()
             .filter(|&&p| p != 0)
@@ -1766,6 +1814,41 @@ mod tests {
             .count();
         assert!(game_lit > 10_000, "Game screen should render visible pixels");
         assert!(strip_lit > 10_000, "Function key strip should render visible pixels");
+    }
+
+    #[test]
+    fn hires_warm_soundscape_produces_stereo_polyphonic_audio() {
+        let mut st = crate::audio::BbcSoundState::new();
+        st.set_hires(true);
+        st.handle_event(&crate::audio::SoundEvent::Sound {
+            channel: 0x11,
+            amplitude: 1,
+            pitch: 53,
+            duration: 1,
+        });
+        st.handle_event(&crate::audio::SoundEvent::Sound {
+            channel: 0x12,
+            amplitude: 1,
+            pitch: 69,
+            duration: 1,
+        });
+        st.handle_event(&crate::audio::SoundEvent::Sound {
+            channel: 0x13,
+            amplitude: 1,
+            pitch: 200,
+            duration: 1,
+        });
+        let mut energy = 0.0_f32;
+        let mut stereo_diff = 0.0_f32;
+        for _ in 0..4800 {
+            let (l, r) = st.next_stereo_sample(48_000.0);
+            assert!(l.is_finite() && r.is_finite());
+            assert!(l.abs() <= 1.0 && r.abs() <= 1.0);
+            energy += l * l + r * r;
+            stereo_diff += (l - r).abs();
+        }
+        assert!(energy > 1.0, "Warm soundscape should output audible signal");
+        assert!(stereo_diff > 0.1, "Warm soundscape should have stereo width");
     }
 
     #[test]
@@ -1783,20 +1866,20 @@ mod tests {
     fn hires_renderer_loads_all_sprites_and_renders_with_macos_fonts() {
         let mut g = ReptonGame::new();
         let mut hr = crate::hires::HiResRenderer::new();
-        let mut fb = vec![0u32; WIN_W * WIN_H];
+        let mut fb = vec![0u32; crate::hires::HIRES_W * crate::hires::HIRES_H];
         hr.render(&g, &mut fb);
-        let status_lit = fb[..WIN_W * crate::video::GAME_H]
+        let status_lit = fb[..crate::hires::HIRES_W * crate::hires::HIRES_GAME_H]
             .iter()
             .filter(|&&p| p != 0)
             .count();
-        assert!(status_lit > 100_000, "Hi-Res status screen should render");
+        assert!(status_lit > 400_000, "Hi-Res status screen should render");
 
         g.mode = GameMode::Playing;
         hr.render(&g, &mut fb);
-        let play_lit = fb[..WIN_W * crate::video::GAME_H]
+        let play_lit = fb[..crate::hires::HIRES_W * crate::hires::HIRES_GAME_H]
             .iter()
             .filter(|&&p| p != 0)
             .count();
-        assert!(play_lit > 100_000, "Hi-Res playfield should render");
+        assert!(play_lit > 400_000, "Hi-Res playfield should render");
     }
 }

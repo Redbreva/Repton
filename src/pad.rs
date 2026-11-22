@@ -15,7 +15,10 @@ use gilrs::{Axis, Button, GamepadId, Gilrs};
 
 use crate::game::{GameMode, InputState};
 
-const DEADZONE: f32 = 0.35;
+const DEADZONE: f32 = 0.40;
+const AXIS_DOMINANCE: f32 = 1.25;
+const STICK_SMOOTHING: f32 = 0.45;
+const STICK_HOLD_FRAMES: u8 = 3; // ~60 ms at 50 Hz to avoid accidental twitch moves
 
 #[derive(Default)]
 struct Reading {
@@ -32,6 +35,15 @@ struct Reading {
     select: bool,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum StickDir {
+    None,
+    Up,
+    Down,
+    Left,
+    Right,
+}
+
 pub struct Pad {
     gilrs: Option<Gilrs>,
     id: Option<GamepadId>,
@@ -42,6 +54,10 @@ pub struct Pad {
     prev_north: bool,
     prev_start: bool,
     prev_select: bool,
+    smooth_x: f32,
+    smooth_y: f32,
+    pending_dir: StickDir,
+    pending_frames: u8,
 }
 
 impl Default for Pad {
@@ -62,6 +78,10 @@ impl Pad {
             prev_north: false,
             prev_start: false,
             prev_select: false,
+            smooth_x: 0.0,
+            smooth_y: 0.0,
+            pending_dir: StickDir::None,
+            pending_frames: 0,
         };
         if p.read().is_some() {
             p.connected = true;
@@ -154,28 +174,57 @@ impl Pad {
             return None;
         }
 
-        // 4-way movement: D-Pad + Left Stick (dominant axis when stick tilted)
+        // 4-way movement: D-Pad (instant) + Left Stick (wider null zone, smoothed, debounced)
         let mut up = r.dpad_up;
         let mut down = r.dpad_down;
         let mut left = r.dpad_left;
         let mut right = r.dpad_right;
 
+        // Low-pass smooth the analog stick so quick thumb jitter is damped
+        self.smooth_x += (r.stick_x - self.smooth_x) * STICK_SMOOTHING;
+        self.smooth_y += (r.stick_y - self.smooth_y) * STICK_SMOOTHING;
+
         if !up && !down && !left && !right {
-            let ax = r.stick_x.abs();
-            let ay = r.stick_y.abs();
-            if ay >= DEADZONE && ay >= ax {
-                if r.stick_y > 0.0 {
-                    up = true;
+            let ax = self.smooth_x.abs();
+            let ay = self.smooth_y.abs();
+            let desired = if ay >= DEADZONE && ay >= ax * AXIS_DOMINANCE {
+                if self.smooth_y > 0.0 {
+                    StickDir::Up
                 } else {
-                    down = true;
+                    StickDir::Down
                 }
-            } else if ax >= DEADZONE {
-                if r.stick_x < 0.0 {
-                    left = true;
+            } else if ax >= DEADZONE && ax >= ay * AXIS_DOMINANCE {
+                if self.smooth_x < 0.0 {
+                    StickDir::Left
                 } else {
-                    right = true;
+                    StickDir::Right
+                }
+            } else {
+                StickDir::None
+            };
+
+            if desired == StickDir::None {
+                self.pending_dir = StickDir::None;
+                self.pending_frames = 0;
+            } else if desired == self.pending_dir {
+                self.pending_frames = self.pending_frames.saturating_add(1);
+            } else {
+                self.pending_dir = desired;
+                self.pending_frames = 1;
+            }
+
+            if self.pending_frames >= STICK_HOLD_FRAMES {
+                match self.pending_dir {
+                    StickDir::Up => up = true,
+                    StickDir::Down => down = true,
+                    StickDir::Left => left = true,
+                    StickDir::Right => right = true,
+                    StickDir::None => {}
                 }
             }
+        } else {
+            self.pending_dir = StickDir::None;
+            self.pending_frames = 0;
         }
 
         let in_game = matches!(mode, GameMode::Playing);

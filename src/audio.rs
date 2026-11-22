@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 
 use crate::assets::ENVELOPE_1;
+use crate::soundscape::WarmSoundscape;
 
 const MASTER: f32 = 0.20;
 
@@ -79,6 +80,8 @@ pub struct BbcSoundState {
     ch: [Channel; 4],
     envelopes: HashMap<u8, [u8; 13]>,
     tick_acc: f64,
+    hires: bool,
+    warm: WarmSoundscape,
 }
 
 impl Default for BbcSoundState {
@@ -93,12 +96,29 @@ impl BbcSoundState {
             ch: Default::default(),
             envelopes: HashMap::new(),
             tick_acc: 0.0,
+            hires: false,
+            warm: WarmSoundscape::new(48_000),
         };
         s.envelope(&ENVELOPE_1);
         s
     }
 
+    pub fn set_hires(&mut self, enabled: bool) {
+        if self.hires == enabled {
+            return;
+        }
+        self.hires = enabled;
+        // Cleanly silence the outgoing engine so no notes linger across mode switches
+        for n in 0..4 {
+            self.flush(n);
+        }
+        self.warm.hard_reset();
+    }
+
     pub fn handle_event(&mut self, ev: &SoundEvent) {
+        if self.hires || matches!(ev, SoundEvent::FlushAll) {
+            self.warm.handle_event(ev);
+        }
         match ev {
             SoundEvent::Sound {
                 channel,
@@ -285,7 +305,9 @@ impl BbcSoundState {
             if !c.playing || c.level <= 0 {
                 continue;
             }
-            let vol = MASTER * 10.0_f32.powf(-(15 - c.level) as f32 / 10.0);
+            let is_music = n > 0 && !(n == 3 && c.base_pitch == 200);
+            let role_scale = if is_music { 0.5 } else { 1.0 };
+            let vol = MASTER * role_scale * 10.0_f32.powf(-(15 - c.level) as f32 / 10.0);
             let wave = if n == 0 {
                 let rate = c.pitch & 3;
                 let white = (c.pitch & 4) != 0;
@@ -320,6 +342,15 @@ impl BbcSoundState {
         }
         mix.clamp(-1.0, 1.0)
     }
+
+    pub fn next_stereo_sample(&mut self, sample_rate: f64) -> (f32, f32) {
+        if self.hires {
+            self.warm.next_stereo_sample(sample_rate)
+        } else {
+            let s = self.next_sample(sample_rate);
+            (s, s)
+        }
+    }
 }
 
 pub struct BbcAudio {
@@ -339,35 +370,112 @@ impl BbcAudio {
 
     fn try_open_stream(state: Arc<Mutex<BbcSoundState>>) -> Option<cpal::Stream> {
         let host = cpal::default_host();
-        let device = host.default_output_device()?;
-        let config = device.default_output_config().ok()?;
-        let sample_rate = config.sample_rate().0 as f64;
-        let channels = config.channels() as usize;
+        let device = match host.default_output_device() {
+            Some(d) => d,
+            None => {
+                eprintln!("[audio] No default output device found");
+                return None;
+            }
+        };
+        let supported = match device.default_output_config() {
+            Ok(c) => c,
+            Err(e) => {
+                eprintln!("[audio] Failed to query default output config: {e}");
+                return None;
+            }
+        };
+        let sample_format = supported.sample_format();
+        let sample_rate = supported.sample_rate().0 as f64;
+        let channels = supported.channels() as usize;
+        let config: cpal::StreamConfig = supported.into();
 
-        let stream = device
-            .build_output_stream(
-                &config.into(),
+        if let Ok(mut st) = state.lock() {
+            st.warm = WarmSoundscape::new(sample_rate as usize);
+        }
+
+        let err_fn = |err| eprintln!("[audio] Output stream error: {err}");
+
+        let stream_res = match sample_format {
+            cpal::SampleFormat::F32 => device.build_output_stream(
+                &config,
                 move |data: &mut [f32], _| {
-                    let mut st = match state.lock() {
-                        Ok(g) => g,
-                        Err(_) => {
-                            data.fill(0.0);
-                            return;
-                        }
-                    };
-                    for frame in data.chunks_mut(channels) {
-                        let s = st.next_sample(sample_rate);
-                        for sample in frame.iter_mut() {
-                            *sample = s;
-                        }
-                    }
+                    Self::fill_buffer(&state, data, channels, sample_rate, |s| s);
                 },
-                |_err| {},
+                err_fn,
                 None,
-            )
-            .ok()?;
-        stream.play().ok()?;
+            ),
+            cpal::SampleFormat::I16 => device.build_output_stream(
+                &config,
+                move |data: &mut [i16], _| {
+                    Self::fill_buffer(&state, data, channels, sample_rate, |s| {
+                        (s.clamp(-1.0, 1.0) * i16::MAX as f32) as i16
+                    });
+                },
+                err_fn,
+                None,
+            ),
+            cpal::SampleFormat::U16 => device.build_output_stream(
+                &config,
+                move |data: &mut [u16], _| {
+                    Self::fill_buffer(&state, data, channels, sample_rate, |s| {
+                        ((s.clamp(-1.0, 1.0) * 0.5 + 0.5) * u16::MAX as f32) as u16
+                    });
+                },
+                err_fn,
+                None,
+            ),
+            other => {
+                eprintln!("[audio] Unsupported sample format: {:?}", other);
+                return None;
+            }
+        };
+
+        let stream = match stream_res {
+            Ok(s) => s,
+            Err(e) => {
+                eprintln!("[audio] Failed to build output stream: {e}");
+                return None;
+            }
+        };
+        if let Err(e) = stream.play() {
+            eprintln!("[audio] Failed to start output stream: {e}");
+            return None;
+        }
         Some(stream)
+    }
+
+    fn fill_buffer<T: Copy + Default>(
+        state: &Arc<Mutex<BbcSoundState>>,
+        data: &mut [T],
+        channels: usize,
+        sample_rate: f64,
+        convert: impl Fn(f32) -> T,
+    ) {
+        let mut st = match state.lock() {
+            Ok(g) => g,
+            Err(_) => {
+                data.fill(T::default());
+                return;
+            }
+        };
+        for frame in data.chunks_mut(channels) {
+            let (l, r) = st.next_stereo_sample(sample_rate);
+            if channels == 1 {
+                frame[0] = convert((l + r) * 0.5);
+            } else {
+                let lv = convert(l);
+                let rv = convert(r);
+                for (ch_idx, sample) in frame.iter_mut().enumerate() {
+                    *sample = if ch_idx % 2 == 0 { lv } else { rv };
+                }
+            }
+        }
+    }
+
+    pub fn set_hires(&self, enabled: bool) {
+        if let Ok(mut st) = self.state.lock() {
+            st.set_hires(enabled);
+        }
     }
 
     pub fn push(&self, ev: SoundEvent) {

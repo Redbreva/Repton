@@ -30,6 +30,7 @@ pub enum StripAction {
     Restart,
     ToggleController,
     Unused,
+    ToggleFullscreen,
     ToggleHiRes,
 }
 
@@ -52,6 +53,7 @@ pub struct StripState {
     pub on_map: bool,
     pub controller_connected: bool,
     pub use_controller: bool,
+    pub fullscreen: bool,
     pub hires: bool,
 }
 
@@ -145,11 +147,11 @@ pub fn build_buttons(st: &StripState) -> [StripButton; NUM_KEYS] {
         },
         StripButton {
             key_cap: "F11",
-            label1: "",
-            label2: "",
-            action: StripAction::Unused,
-            enabled: false,
-            active_on: false,
+            label1: if st.fullscreen { "Window" } else { "Full" },
+            label2: if st.fullscreen { "Mode" } else { "Screen" },
+            action: StripAction::ToggleFullscreen,
+            enabled: true,
+            active_on: st.fullscreen,
         },
         StripButton {
             key_cap: "F12",
@@ -216,6 +218,31 @@ pub fn render_strip(
         } else {
             draw_text_centered(buf, b.label1, cx, by + 20, fg);
             draw_text_centered(buf, b.label2, cx, by + 33, fg);
+        }
+    }
+}
+
+/// Render the 12-key function strip cleanly at 2× resolution (`1920 × 128`)
+/// into the bottom strip region of the 2× Retina Hi-Res framebuffer (`1920 × 1664`).
+pub fn render_strip_2x(
+    buf_2x: &mut [u32],
+    state: &StripState,
+    hover: Option<usize>,
+    pressed: Option<usize>,
+) {
+    let mut strip_1x = vec![0u32; WIN_W * (GAME_H + STRIP_H)];
+    render_strip(&mut strip_1x, state, hover, pressed);
+    let w2 = WIN_W * 2;
+    for y in 0..STRIP_H {
+        let src_row = &strip_1x[(GAME_H + y) * WIN_W..(GAME_H + y + 1) * WIN_W];
+        let dy0 = (GAME_H * 2 + y * 2) * w2;
+        let dy1 = dy0 + w2;
+        for (x, &px) in src_row.iter().enumerate() {
+            let dx = x * 2;
+            buf_2x[dy0 + dx] = px;
+            buf_2x[dy0 + dx + 1] = px;
+            buf_2x[dy1 + dx] = px;
+            buf_2x[dy1 + dx + 1] = px;
         }
     }
 }
