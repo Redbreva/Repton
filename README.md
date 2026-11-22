@@ -2,13 +2,14 @@
 
 A standalone, feature-complete native Rust conversion of **Superior Software's Repton** (originally written by Tim Tyler in 1985 for the BBC Micro), built directly from the documented 6502 disassembly at [ajgbarnes/bbc-micro-repton](https://github.com/ajgbarnes/bbc-micro-repton).
 
-![BBC Micro Repton 4× Hi-Res Mode](assets/screenshots/hires_mode.jpg)
-
 ## Features
 - **Authentic BBC Micro MODE 5 graphics**: All 4,160 bytes of original sprite/tile RAM, 32-column hardware-scrolled viewport (with 4:3 CRT aspect ratio), custom bitmap font, brick-built REPTON logo, pixel-dissolve screen transitions, mini-maps (Screens A–H), and the `"REPTON has been FINISHED"` completion banner.
 - **Authentic BBC Micro SN76489 sound & music**: Real-time 4-channel SN76489 + MOS `SOUND`/`ENVELOPE` synthesis via CoreAudio (`cpal`), including the 52-note intro fanfare, 3-channel in-game music, diamond chimes, distance-scaled rock/egg falling noise, death crunch, monster crush, and low-time warning beeps.
 - **All 12 original screens (A–L)** decoded from the original 5-bit compressed map bitstream, with authentic passwords, level palettes, rock/egg physics, egg hatching & chasing monsters, keys & safes, 6000 countdown timer, and 8-entry high score table.
 - **4× Hi-Res Mode (`F12`)**: Live-toggleable 4× Hi-Res mode (`128×128` individual sprite PNGs in `assets/sprites/` + illustrated banners in `assets/screens/` inspired by the 1985 Superior Software Repton flyers), 3D Blinn-Phong raymarched character and object sprites (Repton, Monster, Rock, Safe, Key, Diamond, Eggs), and native macOS CoreText typography (`Avenir Next`).
+
+![BBC Micro Repton 4× Hi-Res Mode](assets/screenshots/hires_mode.jpg)
+
 - **Native macOS App & Dock Icon**: Includes a custom 1024×1024 macOS icon (`assets/AppIcon.png` / `assets/AppIcon.icns`) set automatically in the Dock at runtime and packaged into `BBC Repton.app` via `./bundle_app.sh`.
 - **Built-in 12-key Function Key Strip** (`F1`–`F12`) at the bottom of the game window (clickable with mouse or triggered via `F1`–`F12`), including `F9` Controller/Keyboard toggle and `F12` Hi-Res/BBC View toggle.
 
