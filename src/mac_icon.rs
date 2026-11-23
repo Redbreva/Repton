@@ -11,11 +11,20 @@ use crate::mac_objc::{
 };
 
 static ICON_PNG: &[u8] = include_bytes!("../assets/AppIcon_256.png");
+static ICON2_PNG: &[u8] = include_bytes!("../assets/AppIcon2_256.png");
 
 #[link(name = "AppKit", kind = "framework")]
 extern "C" {}
 
 pub fn set_dock_icon() {
+    set_dock_icon_bytes(ICON_PNG);
+}
+
+pub fn set_dock_icon_repton2() {
+    set_dock_icon_bytes(ICON2_PNG);
+}
+
+fn set_dock_icon_bytes(png_bytes: &[u8]) {
     // Inside a .app bundle, macOS natively displays the full multi-res AppIcon.icns.
     if let Ok(exe) = std::env::current_exe() {
         if exe.to_string_lossy().contains(".app/Contents/MacOS/") {
@@ -27,8 +36,8 @@ pub fn set_dock_icon() {
         let ns_data = msg_bytes_len(
             class(c"NSData"),
             sel(c"dataWithBytes:length:"),
-            ICON_PNG.as_ptr(),
-            ICON_PNG.len(),
+            png_bytes.as_ptr(),
+            png_bytes.len(),
         );
         if ns_data.is_null() {
             return;

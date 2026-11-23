@@ -11,7 +11,24 @@ APP="$WORK/$NAME"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp target/release/bbc_repton2 "$APP/Contents/MacOS/bbc_repton2"
 chmod +x "$APP/Contents/MacOS/bbc_repton2"
-cp assets/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+
+# Build multi-resolution macOS AppIcon2.icns from assets/AppIcon2.png
+ICONSET="/tmp/bbc_repton2_icon_$$.iconset"
+rm -rf "$ICONSET"
+mkdir -p "$ICONSET"
+python3 - "assets/AppIcon2.png" "$ICONSET" <<'PY'
+import os, sys
+from PIL import Image
+src = Image.open(sys.argv[1]).convert("RGBA")
+out_dir = sys.argv[2]
+for sz in (16, 32, 128, 256, 512):
+    src.resize((sz, sz), Image.Resampling.LANCZOS).save(os.path.join(out_dir, f"icon_{sz}x{sz}.png"))
+    sz2 = sz * 2
+    src.resize((sz2, sz2), Image.Resampling.LANCZOS).save(os.path.join(out_dir, f"icon_{sz}x{sz}@2x.png"))
+PY
+iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
+cp "$APP/Contents/Resources/AppIcon.icns" "assets/AppIcon2.icns"
+rm -rf "$ICONSET"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

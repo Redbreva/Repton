@@ -55,7 +55,7 @@ fn main() {
 
     #[cfg(target_os = "macos")]
     {
-        mac_icon::set_dock_icon();
+        mac_icon::set_dock_icon_repton2();
         mac_window::configure_window(window.get_window_handle(), WIN_W as f64, WIN_H as f64);
     }
 
