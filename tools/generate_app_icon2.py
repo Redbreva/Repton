@@ -61,30 +61,42 @@ def main():
         )
     bg = Image.alpha_composite(bg, vig)
 
-    # 2. Ghostly translucent pink "2" layered directly over the yellow bricks (behind Repton)
-    font = load_font(680)
+    # 2. Ghostly 50%-transparent pink "2" filling the full inner height between top & bottom borders
+    inner_h = (y1 - 28) - (y0 + 28)  # 768px inner height
+    # Scale font size precisely so the rendered "2" glyph spans ~750px vertically
+    probe = load_font(600)
+    pbb = probe.getbbox("2")
+    font_size = int(600 * (inner_h - 14) / max(1, (pbb[3] - pbb[1])))
+    font = load_font(font_size)
     bb = font.getbbox("2")
     tw, th = bb[2] - bb[0], bb[3] - bb[1]
-    tx = (W - tw) // 2 - bb[0] + 10
-    ty = (H - th) // 2 - bb[1] - 12
+    tx = (W - tw) // 2 - bb[0]
+    ty = (H - th) // 2 - bb[1]
 
-    # Soft pink outer ghostly aura
+    # Soft pink outer ghostly aura (subtle, ~30% opacity)
     aura = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     ad = ImageDraw.Draw(aura)
-    ad.text((tx, ty), "2", font=font, fill=(255, 78, 168, 140), stroke_width=20, stroke_fill=(255, 62, 148, 110))
-    aura = aura.filter(ImageFilter.GaussianBlur(24))
+    ad.text(
+        (tx, ty),
+        "2",
+        font=font,
+        fill=(255, 78, 168, 76),
+        stroke_width=18,
+        stroke_fill=(255, 62, 148, 64),
+    )
+    aura = aura.filter(ImageFilter.GaussianBlur(20))
     bg = Image.alpha_composite(bg, aura)
 
-    # Translucent pink-rose body with delicate glowing highlight rim
+    # Exact 50% transparent (alpha = 128) pink-rose "2" body
     ghost = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     gd = ImageDraw.Draw(ghost)
     gd.text(
         (tx, ty),
         "2",
         font=font,
-        fill=(255, 118, 186, 138),
+        fill=(255, 118, 186, 128),
         stroke_width=10,
-        stroke_fill=(255, 210, 236, 165),
+        stroke_fill=(255, 210, 236, 128),
     )
     bg = Image.alpha_composite(bg, ghost)
 
