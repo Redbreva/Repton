@@ -396,6 +396,15 @@ pub struct BbcAudio {
 }
 
 impl BbcAudio {
+    #[cfg(test)]
+    pub fn silent_for_test() -> Self {
+        Self {
+            events: Arc::new(Mutex::new(VecDeque::with_capacity(EVENT_QUEUE_CAP))),
+            hires_flag: Arc::new(AtomicBool::new(false)),
+            _stream: None,
+        }
+    }
+
     pub fn start() -> Self {
         let events = Arc::new(Mutex::new(VecDeque::with_capacity(EVENT_QUEUE_CAP)));
         let hires_flag = Arc::new(AtomicBool::new(false));

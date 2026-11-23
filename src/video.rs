@@ -83,6 +83,11 @@ impl BbcScreen {
         self.palette = [0, physical_col1 & 7, 3, 2];
     }
 
+    /// Set full 4-colour BBC palette (used by Repton 3 levels).
+    pub fn set_r3_palette(&mut self, pal: [u8; 4]) {
+        self.palette = [pal[0] & 7, pal[1] & 7, pal[2] & 7, pal[3] & 7];
+    }
+
     /// Set mini-map palette: Black, Red, Yellow, Cyan (`fn_default_palette_with_cyan`).
     pub fn set_minimap_palette(&mut self) {
         self.palette = [0, 1, 3, 6];
@@ -133,6 +138,43 @@ impl BbcScreen {
         let dst = self.cell_offset(x, y);
         for (i, &b) in ROWS.iter().enumerate() {
             self.vram[(dst + i) & 0x1FFF] = b & colour_mask;
+        }
+    }
+
+    /// Draw a crisp MODE 5 left-pointing triangle (`◀`) at cell `(x, y)` with `colour_mask`.
+    pub fn draw_left_arrow(&mut self, x: usize, y: usize, colour_mask: u8) {
+        const ROWS: [u8; 8] = [0x11, 0x33, 0x77, 0xFF, 0xFF, 0x77, 0x33, 0x11];
+        let dst = self.cell_offset(x, y);
+        for (i, &b) in ROWS.iter().enumerate() {
+            self.vram[(dst + i) & 0x1FFF] = b & colour_mask;
+        }
+    }
+
+    /// Write a single 8-byte character cell `(px, py)` (each `0..4`) from a 128-byte BBC Repton 3 sprite
+    /// to screen cell `(cx, cy)`.
+    #[inline]
+    pub fn draw_r3_cell(&mut self, cx: usize, cy: usize, sprite: &[u8; 128], px: usize, py: usize) {
+        let src = (py * 4 + px) * 8;
+        let dst = self.cell_offset(cx, cy);
+        for i in 0..8 {
+            self.vram[(dst + i) & 0x1FFF] = sprite[src + i];
+        }
+    }
+
+    /// Draw a full 4×4 (128-byte) BBC Repton 3 MODE 5 sprite at screen cell `(sx, sy)`, clipped to 32×32.
+    pub fn draw_r3_sprite_4x4(&mut self, sx: isize, sy: isize, sprite: &[u8; 128]) {
+        for py in 0..4isize {
+            let cy = sy + py;
+            if !(0..32).contains(&cy) {
+                continue;
+            }
+            for px in 0..4isize {
+                let cx = sx + px;
+                if !(0..32).contains(&cx) {
+                    continue;
+                }
+                self.draw_r3_cell(cx as usize, cy as usize, sprite, px as usize, py as usize);
+            }
         }
     }
 

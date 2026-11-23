@@ -15,9 +15,11 @@ use crate::assets::{
     SPRITE_OFFSET_ROCK,
 };
 use crate::audio::BbcAudio;
+use crate::game_r3::R3State;
 use crate::key_strip::{StripAction, StripState};
 use crate::pad::PadStyle;
 use crate::progress::ProgressData;
+use crate::repton3::{load_all_packs, GamePack};
 use crate::video::BbcScreen;
 
 // Object IDs (0x00..=0x1F)
@@ -58,7 +60,7 @@ pub struct InputState {
 }
 
 #[derive(Clone, Copy, Default)]
-struct Monster {
+pub(crate) struct Monster {
     active: bool,
     xpos: u8, // 128x128 tile coords
     ypos: u8,
@@ -128,27 +130,34 @@ pub struct ReptonGame {
     pub music_on: bool,
 
     // Map (32x32 objects)
-    map: [u8; 1024],
+    pub(crate) map: [u8; 1024],
+
+    // Game packs (Repton 1 + Repton 3 built-in & external packs)
+    pub packs: Vec<GamePack>,
+    pub pack_idx: usize,
+    pub browsing_pack_idx: usize,
+    pub hovered_pack_tab: Option<usize>,
+    pub(crate) r3: R3State,
 
     // Viewport top-left in 128x128 tile coordinates (wrapping u8 like 6502)
-    view_x: u8,
-    view_y: u8,
+    pub(crate) view_x: u8,
+    pub(crate) view_y: u8,
 
     // Repton movement & animation
-    vert_dir: i8, // +1 = up, -1 = down, 0 = none
-    horiz_dir: i8, // +1 = right, -1 = left, 0 = none
-    repton_pose: usize,
-    idle_counter: u8,
-    main_loop_counter: u8,
+    pub(crate) vert_dir: i8, // +1 = up, -1 = down, 0 = none
+    pub(crate) horiz_dir: i8, // +1 = right, -1 = left, 0 = none
+    pub(crate) repton_pose: usize,
+    pub(crate) idle_counter: u8,
+    pub(crate) main_loop_counter: u8,
     tick_divider: u8, // paces main loop to authentic BBC Micro speed (~25 Hz)
 
     // Monsters (up to 4 slots, matching original CMP #$18 step 6)
-    monsters: [Monster; 4],
+    pub(crate) monsters: [Monster; 4],
 
     // In-game music sequencer (clocked at 50 Hz VSYNC, note every 8th VSYNC)
     music_rate_cycle: u8,
-    music_note_idx: u8,
-    music_enabled: bool,
+    pub(crate) music_note_idx: u8,
+    pub(crate) music_enabled: bool,
     map_return_to_play: bool,
 
     // Persistent progress (completed/unlocked levels & high scores) + Passwords screen state
@@ -159,6 +168,8 @@ pub struct ReptonGame {
     levels_return_to_play: bool,
     nav_prev_up: bool,
     nav_prev_down: bool,
+    nav_prev_left: bool,
+    nav_prev_right: bool,
 
     // Text input buffer (for Password / High Score name, max 22 chars)
     pub text_buf: String,
@@ -185,6 +196,7 @@ impl ReptonGame {
         let hi_score = high_scores.first().map(|e| e.score).unwrap_or(8000);
         let selected_level = progress.first_uncompleted_unlocked();
 
+        let packs = load_all_packs();
         let mut g = Self {
             screen: BbcScreen::new(),
             mode: GameMode::Status,
@@ -198,6 +210,11 @@ impl ReptonGame {
             sound_on: true,
             music_on: true,
             map: [OBJ_EMPTY; 1024],
+            packs,
+            pack_idx: 0,
+            browsing_pack_idx: 0,
+            hovered_pack_tab: None,
+            r3: R3State::default(),
             view_x: 2,
             view_y: 2,
             vert_dir: 0,
@@ -218,6 +235,8 @@ impl ReptonGame {
             levels_return_to_play: false,
             nav_prev_up: false,
             nav_prev_down: false,
+            nav_prev_left: false,
+            nav_prev_right: false,
             text_buf: String::new(),
             high_scores,
             restart_hides_hs: true,
@@ -229,12 +248,60 @@ impl ReptonGame {
         g
     }
 
+    pub fn current_pack_id(&self) -> &str {
+        self.packs[self.pack_idx].id()
+    }
+
+    pub fn current_pack_name(&self) -> &str {
+        self.packs[self.pack_idx].name()
+    }
+
+    pub fn current_num_levels(&self) -> usize {
+        self.packs[self.pack_idx].num_levels()
+    }
+
+    pub fn browsing_pack(&self) -> &GamePack {
+        &self.packs[self.browsing_pack_idx]
+    }
+
+    pub fn password_for_pack(&self, pack_idx: usize, lvl: usize) -> &str {
+        match self.packs.get(pack_idx) {
+            Some(GamePack::Repton3(p)) => p
+                .levels
+                .get(lvl)
+                .map(|l| l.password.as_str())
+                .unwrap_or("--------"),
+            _ => PASSWORDS[lvl % 12],
+        }
+    }
+
+    pub fn current_password(&self, lvl: usize) -> &str {
+        self.password_for_pack(self.pack_idx, lvl)
+    }
+
+    /// Physical BBC colour (0..7) for the current level's walls.
+    pub fn current_wall_colour(&self) -> u8 {
+        match self.packs.get(self.pack_idx) {
+            Some(GamePack::Repton3(p)) => p
+                .levels
+                .get(self.level)
+                .map(|l| l.palette[1])
+                .unwrap_or(1),
+            _ => SCREEN_COLOURS[self.level % 12],
+        }
+    }
+
     pub fn is_text_entry(&self) -> bool {
         matches!(self.mode, GameMode::PasswordEntry | GameMode::HighScoreEntry)
     }
 
     pub fn is_new_game_unstarted(&self) -> bool {
-        self.lives == 3 && self.score == 0 && self.time_left == 6000
+        let initial_time = if self.is_repton3() {
+            self.r3.time_limit
+        } else {
+            6000
+        };
+        self.lives == 3 && self.score == 0 && self.time_left == initial_time
     }
 
     pub fn map_objects(&self) -> &[u8; 1024] {
@@ -262,11 +329,20 @@ impl ReptonGame {
 
     /// Returns active monsters as `(xpos, ypos, wait_counter)`.
     pub fn active_monsters(&self) -> Vec<(u8, u8, u8)> {
-        self.monsters
-            .iter()
-            .filter(|m| m.active)
-            .map(|m| (m.xpos, m.ypos, m.wait_counter))
-            .collect()
+        if self.is_repton3() {
+            self.r3
+                .monsters
+                .iter()
+                .filter(|m| m.active)
+                .map(|m| (m.xpos, m.ypos, m.wait_counter))
+                .collect()
+        } else {
+            self.monsters
+                .iter()
+                .filter(|m| m.active)
+                .map(|m| (m.xpos, m.ypos, m.wait_counter))
+                .collect()
+        }
     }
 
     /// Returns high score entries as `(score, name)`.
@@ -296,7 +372,7 @@ impl ReptonGame {
             on_status: matches!(self.mode, GameMode::Status),
             can_password: matches!(self.mode, GameMode::Status | GameMode::Playing),
             on_password: matches!(self.mode, GameMode::PasswordEntry),
-            can_map: self.level < 8,
+            can_map: self.is_repton3() || self.level < 8,
             on_map: matches!(self.mode, GameMode::MiniMap),
             controller_connected,
             use_controller,
@@ -341,7 +417,7 @@ impl ReptonGame {
                 }
             }
             StripAction::ShowMap => {
-                if self.level < 8 {
+                if self.is_repton3() || self.level < 8 {
                     match self.mode {
                         GameMode::Status => {
                             self.map_return_to_play = false;
@@ -431,18 +507,33 @@ impl ReptonGame {
             GameMode::PasswordEntry => {
                 let entered = self.text_buf.trim();
                 if entered.is_empty() {
-                    self.launch_level(self.selected_level, audio);
+                    self.launch_level(self.browsing_pack_idx, self.selected_level, audio);
                     return;
                 }
-                let found = PASSWORDS
-                    .iter()
-                    .position(|pw| entered.eq_ignore_ascii_case(pw));
-                if let Some(lvl) = found {
-                    if self.progress.mark_unlocked(lvl) {
+                // Search currently browsed pack first, then all other packs
+                let mut matched: Option<(usize, usize)> = None;
+                for &pidx in std::iter::once(&self.browsing_pack_idx)
+                    .chain((0..self.packs.len()).filter(|&i| i != self.browsing_pack_idx).collect::<Vec<_>>().iter())
+                {
+                    let n = self.packs[pidx].num_levels();
+                    for lvl in 0..n {
+                        if entered.eq_ignore_ascii_case(self.password_for_pack(pidx, lvl)) {
+                            matched = Some((pidx, lvl));
+                            break;
+                        }
+                    }
+                    if matched.is_some() {
+                        break;
+                    }
+                }
+                if let Some((pidx, lvl)) = matched {
+                    let pid = self.packs[pidx].id().to_string();
+                    let n = self.packs[pidx].num_levels();
+                    if self.progress.mark_unlocked_in(&pid, lvl, n) {
                         self.progress.save();
                     }
                     self.password_error = false;
-                    self.launch_level(lvl, audio);
+                    self.launch_level(pidx, lvl, audio);
                 } else {
                     self.password_error = true;
                     self.render_password_screen();
@@ -567,7 +658,7 @@ impl ReptonGame {
             GameMode::Status => {
                 if input.password_pressed {
                     self.open_password_screen(false, audio);
-                } else if input.map_pressed && self.level < 8 {
+                } else if input.map_pressed && (self.is_repton3() || self.level < 8) {
                     self.map_return_to_play = false;
                     self.begin_dissolve(DissolveTarget::MiniMap);
                 } else if input.space_pressed {
@@ -630,7 +721,11 @@ impl ReptonGame {
                             self.mode = GameMode::MiniMap;
                         }
                         DissolveTarget::LevelDraw => {
-                            self.screen.set_level_palette(SCREEN_COLOURS[self.level]);
+                            if self.is_repton3() {
+                                self.apply_r3_level_palette();
+                            } else {
+                                self.screen.set_level_palette(SCREEN_COLOURS[self.level % 12]);
+                            }
                             self.mode = GameMode::LevelDraw { row: 0 };
                         }
                         DissolveTarget::HighScoreEntry => {
@@ -644,16 +739,28 @@ impl ReptonGame {
             GameMode::LevelDraw { row } => {
                 if row < 32 {
                     let tile_y = self.view_y.wrapping_add(row as u8);
-                    for col in 0..32usize {
-                        let tile_x = self.view_x.wrapping_add(col as u8);
-                        let tile = self.lookup_tile(tile_x, tile_y);
-                        self.screen.draw_tile(col, row, tile);
+                    if self.is_repton3() {
+                        for col in 0..32usize {
+                            let tile_x = self.view_x.wrapping_add(col as u8);
+                            self.draw_r3_screen_cell(col, row, tile_x, tile_y);
+                        }
+                    } else {
+                        for col in 0..32usize {
+                            let tile_x = self.view_x.wrapping_add(col as u8);
+                            let tile = self.lookup_tile(tile_x, tile_y);
+                            self.screen.draw_tile(col, row, tile);
+                        }
                     }
                     self.mode = GameMode::LevelDraw { row: row + 1 };
                 } else {
                     // Draw active monsters & Repton and start in-game music
-                    self.draw_all_monsters();
-                    self.draw_repton();
+                    if self.is_repton3() {
+                        self.draw_r3_all_entities();
+                        self.draw_r3_repton();
+                    } else {
+                        self.draw_all_monsters();
+                        self.draw_repton();
+                    }
                     self.music_note_idx = 0xFF;
                     self.music_rate_cycle = 0xFF;
                     self.music_enabled = true;
@@ -669,7 +776,7 @@ impl ReptonGame {
                     self.begin_dissolve(DissolveTarget::Status);
                     return;
                 }
-                if input.map_pressed && self.level < 8 {
+                if input.map_pressed && (self.is_repton3() || self.level < 8) {
                     self.map_return_to_play = true;
                     self.music_enabled = false;
                     audio.flush_all();
@@ -688,7 +795,11 @@ impl ReptonGame {
                 // Pace main game loop to authentic BBC Micro 2MHz speed (~25 ticks/sec)
                 self.tick_divider ^= 1;
                 if self.tick_divider == 0 {
-                    self.step_gameplay(input, audio);
+                    if self.is_repton3() {
+                        self.step_r3_gameplay(input, audio);
+                    } else {
+                        self.step_gameplay(input, audio);
+                    }
                 }
             }
 
@@ -758,8 +869,10 @@ impl ReptonGame {
                             };
                         }
                         _ => {
-                            // Clear Repton's cell and decrement lives
-                            self.check_repton_pickup(OBJ_EMPTY, audio);
+                            // Clear Repton's cell (Repton 1) and decrement lives
+                            if !self.is_repton3() {
+                                self.check_repton_pickup(OBJ_EMPTY, audio);
+                            }
                             self.lives -= 1;
                             if self.lives < 0 {
                                 self.update_hi_score();
@@ -856,7 +969,11 @@ impl ReptonGame {
         self.mode = GameMode::Status;
     }
 
-    fn reset_life_state(&mut self) {
+    pub(crate) fn reset_life_state(&mut self) {
+        if self.is_repton3() {
+            self.reset_r3_life_state();
+            return;
+        }
         self.repton_pose = 10; // Standing
         self.main_loop_counter = 0;
         self.idle_counter = 0;
@@ -868,7 +985,11 @@ impl ReptonGame {
         self.music_enabled = false;
     }
 
-    fn load_level(&mut self, level: usize) {
+    pub(crate) fn load_level(&mut self, level: usize) {
+        if self.is_repton3() {
+            self.load_r3_level(level);
+            return;
+        }
         let lvl = level % 12;
         self.level = lvl;
         self.diamonds_left = 0;
@@ -890,16 +1011,20 @@ impl ReptonGame {
         self.monsters = [Monster::default(); 4];
     }
 
-    fn begin_dissolve(&mut self, target: DissolveTarget) {
+    pub(crate) fn begin_dissolve(&mut self, target: DissolveTarget) {
         self.music_enabled = false;
-        self.screen.set_level_palette(SCREEN_COLOURS[self.level]);
+        if self.is_repton3() {
+            self.apply_r3_level_palette();
+        } else {
+            self.screen.set_level_palette(SCREEN_COLOURS[self.level % 12]);
+        }
         self.mode = GameMode::Dissolve {
             passes_left: 14,
             target,
         };
     }
 
-    fn begin_kill_repton(&mut self, audio: &BbcAudio) {
+    pub(crate) fn begin_kill_repton(&mut self, audio: &BbcAudio) {
         self.music_enabled = false;
         if self.sound_on {
             audio.sound(0x10, -15, 6, 2); // Crunch sound
@@ -917,12 +1042,12 @@ impl ReptonGame {
         }
     }
 
-    fn add_score(&mut self, pts: u32) {
+    pub(crate) fn add_score(&mut self, pts: u32) {
         self.score = (self.score + pts).min(999_999);
         self.update_hi_score();
     }
 
-    fn next_rand(&mut self) -> u8 {
+    pub(crate) fn next_rand(&mut self) -> u8 {
         self.rng = self.rng.wrapping_mul(1664525).wrapping_add(1013904223);
         (self.rng >> 24) as u8
     }
@@ -970,7 +1095,7 @@ impl ReptonGame {
 
     /// Convert world tile coords `(tx, ty)` to screen coords relative to `(view_x, view_y)`.
     #[inline]
-    fn world_to_screen(&self, tx: u8, ty: u8) -> (isize, isize) {
+    pub(crate) fn world_to_screen(&self, tx: u8, ty: u8) -> (isize, isize) {
         let sx = (tx.wrapping_sub(self.view_x) as i8) as isize;
         let sy = (ty.wrapping_sub(self.view_y) as i8) as isize;
         (sx, sy)
@@ -1579,8 +1704,16 @@ impl ReptonGame {
         self.screen.reset_default_palette();
         self.screen.draw_repton_logo(1);
 
+        self.screen.colour_mask = 0xF0;
+        let banner = if self.is_repton3() {
+            format!("Repton Plus - {}", self.current_pack_name())
+        } else {
+            "Repton Plus - Repton 1".to_string()
+        };
+        let clamped: String = banner.chars().take(30).collect();
+        let x0 = (32usize.saturating_sub(clamped.len())) / 2;
+        self.screen.write_str(x0, 8, &clamped);
         self.screen.colour_mask = 0x0F;
-        self.screen.write_bytes(5, 8, b"By\x82 Superior Software");
         self.screen.write_bytes(11, 10, b"\x83Score :");
         self.screen.write_bytes(8, 12, b"Hi-score :");
         self.screen.write_bytes(12, 14, b"Time :");
@@ -1635,7 +1768,9 @@ impl ReptonGame {
             .write_str(19, 22, if self.sound_on { "On " } else { "Off" });
         self.screen
             .write_str(19, 24, if self.music_on { "On " } else { "Off" });
-        self.screen.write_str(19, 26, PASSWORDS[self.level % 12]);
+        let pw = self.current_password(self.level).to_string();
+        let clamped: String = pw.chars().take(12).collect();
+        self.screen.write_str(19, 26, &clamped);
     }
 
     fn close_minimap(&mut self) {
@@ -1655,9 +1790,15 @@ impl ReptonGame {
         self.text_buf.clear();
         self.password_error = false;
         self.hovered_password_row = None;
-        self.selected_level = self.progress.first_uncompleted_unlocked();
+        self.hovered_pack_tab = None;
+        self.browsing_pack_idx = self.pack_idx;
+        let pid = self.packs[self.browsing_pack_idx].id().to_string();
+        let n = self.packs[self.browsing_pack_idx].num_levels();
+        self.selected_level = self.progress.first_uncompleted_unlocked_in(&pid, n);
         self.nav_prev_up = false;
         self.nav_prev_down = false;
+        self.nav_prev_left = false;
+        self.nav_prev_right = false;
         self.render_password_screen();
         self.mode = GameMode::PasswordEntry;
     }
@@ -1665,6 +1806,7 @@ impl ReptonGame {
     pub fn close_password_screen(&mut self) {
         self.password_error = false;
         self.hovered_password_row = None;
+        self.hovered_pack_tab = None;
         if self.levels_return_to_play {
             self.levels_return_to_play = false;
             self.begin_dissolve(DissolveTarget::LevelDraw);
@@ -1674,14 +1816,44 @@ impl ReptonGame {
         }
     }
 
-    pub fn launch_level(&mut self, lvl: usize, audio: &BbcAudio) {
-        let lvl = lvl.min(11);
-        if !self.progress.is_unlocked(lvl) {
+    pub fn select_browsing_pack(&mut self, idx: usize) {
+        if idx >= self.packs.len() || idx == self.browsing_pack_idx {
             return;
         }
+        self.browsing_pack_idx = idx;
+        self.hovered_password_row = None;
+        self.password_error = false;
+        let pid = self.packs[idx].id().to_string();
+        let n = self.packs[idx].num_levels();
+        self.selected_level = self.progress.first_uncompleted_unlocked_in(&pid, n);
+        if self.mode == GameMode::PasswordEntry {
+            self.render_password_screen();
+        }
+    }
+
+    pub fn step_browsing_pack(&mut self, delta: isize) {
+        if self.packs.is_empty() {
+            return;
+        }
+        let next = (self.browsing_pack_idx as isize + delta).rem_euclid(self.packs.len() as isize)
+            as usize;
+        self.select_browsing_pack(next);
+    }
+
+    pub fn launch_level(&mut self, pack_idx: usize, lvl: usize, audio: &BbcAudio) {
+        let pack_idx = pack_idx.min(self.packs.len().saturating_sub(1));
+        let num_levels = self.packs[pack_idx].num_levels();
+        let lvl = lvl.min(num_levels.saturating_sub(1));
+        let pid = self.packs[pack_idx].id();
+        if !self.progress.is_unlocked_in(pid, lvl, num_levels) {
+            return;
+        }
+        self.pack_idx = pack_idx;
+        self.browsing_pack_idx = pack_idx;
         self.levels_return_to_play = false;
         self.password_error = false;
         self.hovered_password_row = None;
+        self.hovered_pack_tab = None;
         self.level = lvl;
         self.started_on_level = lvl;
         self.lives = 3;
@@ -1691,63 +1863,126 @@ impl ReptonGame {
         self.start_or_resume_from_status(audio);
     }
 
-    /// Handle Up/Down/Select/Cancel navigation on the unified Password & Levels screen.
+    /// Handle Up/Down/Left/Right/Select/Cancel navigation on the unified Password & Pack Select screen.
+    #[allow(clippy::too_many_arguments)]
     pub fn handle_password_nav(
         &mut self,
         up: bool,
         down: bool,
+        left: bool,
+        right: bool,
         launch: bool,
         cancel: bool,
         audio: &BbcAudio,
     ) {
         let up_edge = up && !self.nav_prev_up;
         let down_edge = down && !self.nav_prev_down;
+        let left_edge = left && !self.nav_prev_left;
+        let right_edge = right && !self.nav_prev_right;
         self.nav_prev_up = up;
         self.nav_prev_down = down;
+        self.nav_prev_left = left;
+        self.nav_prev_right = right;
 
         if cancel {
             self.close_password_screen();
+        } else if left_edge {
+            self.step_browsing_pack(-1);
+        } else if right_edge {
+            self.step_browsing_pack(1);
         } else if up_edge {
-            self.selected_level = self.progress.step_unlocked(self.selected_level, -1);
+            let pid = self.packs[self.browsing_pack_idx].id().to_string();
+            let n = self.packs[self.browsing_pack_idx].num_levels();
+            self.selected_level = self.progress.step_unlocked_in(&pid, self.selected_level, -1, n);
             self.render_password_screen();
         } else if down_edge {
-            self.selected_level = self.progress.step_unlocked(self.selected_level, 1);
+            let pid = self.packs[self.browsing_pack_idx].id().to_string();
+            let n = self.packs[self.browsing_pack_idx].num_levels();
+            self.selected_level = self.progress.step_unlocked_in(&pid, self.selected_level, 1, n);
             self.render_password_screen();
         } else if launch {
-            self.launch_level(self.selected_level, audio);
+            self.launch_level(self.browsing_pack_idx, self.selected_level, audio);
         }
     }
 
-    /// Hit-test a logical `960 × 768` mouse position against the 12 level rows
+    /// Hit-test a logical `960 × 768` mouse position against the Pack Selector tabs/arrows
+    /// on the unified Password screen.
+    pub fn pack_tab_at(&self, fx: f32, fy: f32, hires: bool) -> Option<usize> {
+        if self.mode != GameMode::PasswordEntry || self.packs.len() <= 1 {
+            return None;
+        }
+        if hires {
+            // Pack tab bar at y = 104..136, x = 104..856 (in logical 960×768 coords)
+            if !(104.0..=856.0).contains(&fx) || !(104.0..=138.0).contains(&fy) {
+                return None;
+            }
+            let count = self.packs.len().min(6);
+            let total_w = 752.0f32;
+            let gap = 8.0f32;
+            let tab_w = (total_w - gap * (count.saturating_sub(1) as f32)) / (count as f32);
+            let rel_x = fx - 104.0;
+            let idx = (rel_x / (tab_w + gap)) as usize;
+            let in_tab = rel_x - (idx as f32) * (tab_w + gap);
+            if idx < count && in_tab <= tab_w {
+                Some(idx)
+            } else {
+                None
+            }
+        } else {
+            // BBC mode: row 3 (y = 72..96) has ◀ at col 1..4 and ▶ at col 27..31
+            if !(72.0..=96.0).contains(&fy) {
+                return None;
+            }
+            let col = ((fx - 96.0) / 24.0) as isize;
+            if (0..=4).contains(&col) {
+                let prev = (self.browsing_pack_idx as isize - 1)
+                    .rem_euclid(self.packs.len() as isize) as usize;
+                Some(prev)
+            } else if (27..=31).contains(&col) {
+                let next = (self.browsing_pack_idx + 1) % self.packs.len();
+                Some(next)
+            } else {
+                None
+            }
+        }
+    }
+
+    /// Hit-test a logical `960 × 768` mouse position against the level rows
     /// on the unified Password screen (returns `Some(lvl)` only if that level is unlocked).
     pub fn password_row_at(&self, fx: f32, fy: f32, hires: bool) -> Option<usize> {
         if self.mode != GameMode::PasswordEntry {
             return None;
         }
+        let num_levels = self.packs[self.browsing_pack_idx].num_levels();
         let lvl = if hires {
-            if !(104.0..=856.0).contains(&fx) || fy < 226.0 {
+            if !(104.0..=856.0).contains(&fx) || fy < 252.0 {
                 return None;
             }
-            let rel_y = fy - 226.0;
-            let row = (rel_y / 39.0) as usize;
-            let in_row = rel_y - (row as f32) * 39.0;
-            if row < 12 && in_row <= 34.0 {
+            let rel_y = fy - 252.0;
+            let row = (rel_y / 37.0) as usize;
+            let in_row = rel_y - (row as f32) * 37.0;
+            if row < num_levels && in_row <= 32.0 {
                 row
             } else {
                 return None;
             }
         } else {
-            if !(96.0..=864.0).contains(&fx) || fy < 144.0 {
+            if !(96.0..=864.0).contains(&fx) || fy < 168.0 {
                 return None;
             }
             let char_row = (fy / 24.0) as usize;
-            if (6..30).contains(&char_row) && (char_row - 6).is_multiple_of(2) {
-                (char_row - 6) / 2
+            let row_idx = (char_row.saturating_sub(7)) / 2;
+            if char_row >= 7
+                && (char_row - 7).is_multiple_of(2)
+                && row_idx < num_levels
+            {
+                row_idx
             } else {
                 return None;
             }
         };
-        if self.progress.is_unlocked(lvl) {
+        let pid = self.packs[self.browsing_pack_idx].id();
+        if self.progress.is_unlocked_in(pid, lvl, num_levels) {
             Some(lvl)
         } else {
             None
@@ -1770,28 +2005,46 @@ impl ReptonGame {
         self.screen.colour_mask = 0xF0; // Yellow
         self.screen.write_str(4, 1, "PASSWORDS - LEVEL SELECT");
 
+        // Pack selector row (row 3)
+        let pack_label = format!(
+            "Pack: {} ({}/{})",
+            self.packs[self.browsing_pack_idx].name(),
+            self.browsing_pack_idx + 1,
+            self.packs.len()
+        );
+        self.screen.draw_left_arrow(1, 3, 0xFF);
+        self.screen.colour_mask = 0xF0;
+        let clamped_pack: String = pack_label.chars().take(25).collect();
+        let px0 = 3 + (26usize.saturating_sub(clamped_pack.len())) / 2;
+        self.screen.write_str(px0, 3, &clamped_pack);
+        self.screen.draw_play_arrow(30, 3, 0xFF);
+
         self.screen.colour_mask = 0xFF; // Green
-        self.screen.write_str(1, 3, "Type:");
+        self.screen.write_str(1, 5, "Type:");
         self.screen.colour_mask = 0xF0; // Yellow
         let typed = format!("{}-", self.text_buf);
         let padded = format!("{:<22}", typed);
-        self.screen.write_str(7, 3, &padded[..22]);
+        self.screen.write_str(7, 5, &padded[..22]);
         if self.password_error {
             self.screen.colour_mask = 0x0F; // Red
-            self.screen.write_str(4, 4, "Password not recognised");
+            self.screen.write_str(4, 6, "Password not recognised");
         }
 
-        let next_lvl = self.progress.first_uncompleted_unlocked();
+        let pid = self.packs[self.browsing_pack_idx].id().to_string();
+        let num_levels = self.packs[self.browsing_pack_idx].num_levels();
+        let next_lvl = self.progress.first_uncompleted_unlocked_in(&pid, num_levels);
         let active_row = self.hovered_password_row.unwrap_or(self.selected_level);
-        for (lvl, &password) in PASSWORDS.iter().enumerate() {
-            let y = 6 + lvl * 2;
+        for lvl in 0..num_levels {
+            let y = 7 + lvl * 2;
+            if y >= 30 {
+                break;
+            }
             let letter = (b'A' + lvl as u8) as char;
-            let unlocked = self.progress.is_unlocked(lvl);
-            let completed = self.progress.is_completed(lvl);
+            let unlocked = self.progress.is_unlocked_in(&pid, lvl, num_levels);
+            let completed = self.progress.is_completed_in(&pid, lvl, num_levels);
             let is_active = unlocked && lvl == active_row;
 
             if is_active {
-                // Bright yellow selector arrow on the left of the active row
                 self.screen.draw_play_arrow(1, y, 0xF0);
                 self.screen.colour_mask = 0xF0; // Yellow = selected / hovered
             } else if unlocked {
@@ -1809,23 +2062,27 @@ impl ReptonGame {
             } else {
                 "----"
             };
+            let password = self.password_for_pack(self.browsing_pack_idx, lvl);
             let pw = if unlocked { password } else { "--------" };
             let line = format!("{} {} {}", letter, tag, pw);
             let clamped: String = line.chars().take(25).collect();
             self.screen.write_str(3, y, &clamped);
 
             if unlocked {
-                // Crisp Play triangle icon on the right of every unlocked row
                 self.screen
                     .draw_play_arrow(30, y, if is_active { 0xF0 } else { 0xFF });
             }
         }
 
         self.screen.colour_mask = 0x0F; // Red
-        self.screen.write_str(2, 30, "Click row to Play   ESC:Back");
+        self.screen.write_str(1, 31, "L/R:Pack  Click:Play  ESC:Back");
     }
 
     fn render_minimap(&mut self) {
+        if self.is_repton3() {
+            self.render_r3_minimap();
+            return;
+        }
         self.screen.clear();
         self.screen.set_minimap_palette();
         for y in 0..32usize {
@@ -1856,8 +2113,16 @@ impl ReptonGame {
         self.screen.clear();
         self.screen.reset_default_palette();
         self.screen.draw_repton_logo(1);
+        self.screen.colour_mask = 0xF0;
+        let banner = if self.is_repton3() {
+            format!("Repton Plus - {}", self.current_pack_name())
+        } else {
+            "Repton Plus - Repton 1".to_string()
+        };
+        let clamped: String = banner.chars().take(30).collect();
+        let x0 = (32usize.saturating_sub(clamped.len())) / 2;
+        self.screen.write_str(x0, 8, &clamped);
         self.screen.colour_mask = 0x0F;
-        self.screen.write_bytes(5, 8, b"By\x82 Superior Software");
         self.screen
             .write_bytes(4, 29, b"\x81Press \x82SPACE BAR \x81to play");
 
@@ -1874,7 +2139,7 @@ impl ReptonGame {
         self.screen.write_number(21, 26, self.score);
     }
 
-    fn render_completed_screen(&mut self) {
+    pub(crate) fn render_completed_screen(&mut self) {
         self.screen.clear();
         self.screen.reset_default_palette();
         self.screen.draw_finished_banner();

@@ -3,6 +3,7 @@
 mod assets;
 mod audio;
 mod game;
+mod game_r3;
 #[cfg(target_os = "macos")]
 mod gc_pad;
 mod hires;
@@ -17,6 +18,7 @@ mod mac_objc;
 mod mac_window;
 mod pad;
 mod progress;
+mod repton3;
 mod soundscape;
 mod video;
 
@@ -50,7 +52,7 @@ const F_KEYS: [Key; 12] = [
 
 fn main() {
     let mut window = Window::new(
-        "REPTON — Superior Software (1985 BBC Micro)",
+        "REPTON + — BBC Micro Repton 1 & Repton 3 (Superior Software)",
         WIN_W,
         WIN_H,
         WindowOptions {
@@ -181,11 +183,15 @@ fn main() {
                     || pad_input.as_ref().is_some_and(|p| p.up);
                 let down = window.is_key_down(Key::Down)
                     || pad_input.as_ref().is_some_and(|p| p.down);
+                let left = window.is_key_down(Key::Left)
+                    || pad_input.as_ref().is_some_and(|p| p.left);
+                let right = window.is_key_down(Key::Right)
+                    || pad_input.as_ref().is_some_and(|p| p.right);
                 let launch = pad_input.as_ref().is_some_and(|p| p.space_pressed);
                 let cancel = window.is_key_pressed(Key::Escape, KeyRepeat::No)
                     || window.is_key_pressed(Key::F4, KeyRepeat::No)
                     || pad_input.as_ref().is_some_and(|p| p.escape_pressed);
-                game.handle_password_nav(up, down, launch, cancel, &audio);
+                game.handle_password_nav(up, down, left, right, launch, cancel, &audio);
             }
             if window.is_key_pressed(Key::F10, KeyRepeat::No) {
                 dispatch_strip_action(
@@ -267,14 +273,19 @@ fn main() {
                 .and_then(|(mx, my)| map_mouse_to_fb(mx, my, win_w as f32, win_h as f32))
         };
         let hover = fb_mouse.and_then(|(fx, fy)| button_at(fx, fy));
+        let hovered_pack_tab =
+            fb_mouse.and_then(|(fx, fy)| game.pack_tab_at(fx, fy, hires_mode));
+        game.hovered_pack_tab = hovered_pack_tab;
         let hovered_pw_row =
             fb_mouse.and_then(|(fx, fy)| game.password_row_at(fx, fy, hires_mode));
         game.set_hovered_password_row(hovered_pw_row);
 
         let mouse_down = window.get_mouse_down(MouseButton::Left);
         if mouse_down && !prev_mouse_down {
-            if let Some(lvl) = hovered_pw_row {
-                game.launch_level(lvl, &audio);
+            if let Some(tab) = hovered_pack_tab {
+                game.select_browsing_pack(tab);
+            } else if let Some(lvl) = hovered_pw_row {
+                game.launch_level(game.browsing_pack_idx, lvl, &audio);
             } else if let Some(idx) = hover {
                 let strip_st = game.strip_state(
                     pad.connected,

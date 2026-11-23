@@ -42,8 +42,10 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
     <string>uk.co.superiorsoftware.repton</string>
+    <key>CFBundleDisplayName</key>
+    <string>Repton +</string>
     <key>CFBundleName</key>
-    <string>BBC Repton</string>
+    <string>Repton +</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>

@@ -1,26 +1,29 @@
-# BBC Micro Repton (1985) — Native Rust Edition
+# Repton + — BBC Micro Repton 1 & Repton 3 (Native Rust Edition)
 
-A standalone, feature-complete native Rust conversion of **Superior Software's Repton** (originally written by Tim Tyler in 1985 for the BBC Micro), built directly from the documented 6502 disassembly at [ajgbarnes/bbc-micro-repton](https://github.com/ajgbarnes/bbc-micro-repton).
+A standalone, native Rust macOS conversion of **Superior Software's BBC Micro Repton** (1985) **plus full Repton 3 screens and gameplay** — combining all 12 classic Repton 1 screens (`A–L`) with the 24 classic Repton 3 screens (**Prelude**, **Toccata**, and **Finale**, `A–H` each) plus support for loading external 9,760-byte BBC Micro Repton 3 level packs.
 
 ## Features
-- **Authentic BBC Micro MODE 5 graphics**: All 4,160 bytes of original sprite/tile RAM, 32-column hardware-scrolled viewport (with 4:3 CRT aspect ratio), custom bitmap font, brick-built REPTON logo, pixel-dissolve screen transitions, mini-maps (Screens A–H), and the `"REPTON has been FINISHED"` completion banner.
-- **Authentic BBC Micro SN76489 sound & music**: Real-time 4-channel SN76489 + MOS `SOUND`/`ENVELOPE` synthesis via CoreAudio (`cpal`), including the 52-note intro fanfare, 3-channel in-game music (balanced at 50% volume relative to full-volume SFX), diamond chimes, distance-scaled rock/egg falling noise, death crunch, monster crush, and low-time warning beeps.
-- **All 12 original screens (A–L)** decoded from the original 5-bit compressed map bitstream, with authentic passwords, level palettes, rock/egg physics, egg hatching & chasing monsters, keys & safes, 6000 countdown timer, and 8-entry high score table.
-- **4× Hi-Res Mode (`F12`)**: Live-toggleable **2× Retina (`1920 × 1664`)** Hi-Res mode with `128×128` individual sprite PNGs in `assets/sprites/`, illustrated banners in `assets/screens/` inspired by the 1985 Superior Software Repton flyers, 3D Blinn-Phong raymarched character and object sprites (Repton, Monster, Rock, Safe, Key, Diamond, Eggs), and razor-sharp native macOS CoreText typography (`Avenir Next`).
+- **Classic Repton 1 (12 Screens, A–L)**: Byte-faithful 5-bit map decompression, rock/egg falling & rolling physics, egg hatching & chasing monsters, keys & safes, 6000 countdown timer, mini-maps, and authentic BBC Micro MODE 5 graphics & SN76489 sound.
+- **Full Repton 3 Screens & Gameplay (Prelude, Toccata & Finale + Custom Packs)**:
+  - **24 Built-in Repton 3 Screens**: **Prelude** (Easy), **Toccata** (Medium), and **Finale** (Hard), packaged as authentic 9,760-byte (`0x2620`) BBC Micro Repton 3 pack files in `assets/repton3/`.
+  - **External BBC Repton 3 Pack Loader**: Drop any additional 9,760-byte BBC Micro Repton 3 binary pack file (such as *Around the World*, *The Life of Repton*, *Repton Thru' Time*, or custom editor packs) into `~/Library/Application Support/BBC Repton/packs/` and it appears automatically in the Pack Selector.
+  - **All Repton 3 Mechanics**: Timebomb win condition, left-hand wall-following **Spirits** & **Cages** (Spirit + Cage → Diamond), cellular-automaton **Fungus**, paired **Transporters**, stationary lethal **Skulls**, bonus **Crowns** (+500 pts), **Time Capsules** (timer reset), decorative walls, and per-level 4-colour BBC palettes & custom 16×32 MODE 5 sprites.
+- **4× Hi-Res Mode (`F12`)**: Live-toggleable **2× Retina (`1920 × 1664`)** Hi-Res mode with `128×128` individual sprite PNGs in `assets/sprites/` (including bespoke Hi-Res sprites for Spirits, Cages, Fungus, Transporters, Skulls, Timebombs, Crowns, Time Capsules, and Mirror Walls), illustrated banners in `assets/screens/`, and native macOS CoreText typography (`Avenir Next`).
 
-![BBC Micro Repton 4× Hi-Res Mode](assets/screenshots/hires_mode.jpg)
+![Repton + 4× Hi-Res Gameplay](assets/screenshots/hires_mode.jpg)
 
-- **Modern Polyphonic Warm Soundscape (Hi-Res Mode)**: Switching to Hi-Res mode (`F12`) seamlessly switches audio to a stereo 28-voice polyphonic synth driven by the original Repton score — featuring a warm singing lead, octave-lower lush harmony pad, deep analog bass, subtle evolving ambient bed, damped stereo reverb, and modernized stereo sound effects (music balanced at 50% volume, SFX at 100%).
-- **Interactive Map View with Position Marker (`M` / `F3` / `Y` / `Triangle`)**: Accessible directly from in-game or the Status menu on Screens A–H, displaying a pulsing current-position marker for Repton in both Hi-Res and BBC modes and returning straight to gameplay when closed.
-- **Resizable Window & Full Screen (`F10` / `Cmd+F`)**: Smooth macOS aspect-ratio-locked window resizing (`960:832`) plus `F10` / `Cmd+F` / `Ctrl+Cmd+F` native macOS Full Screen toggle with full mouse-mapped function strip support.
-- **Native macOS App & Dock Icon**: Includes a custom 1024×1024 macOS icon (`assets/AppIcon.png` / `assets/AppIcon.icns`) set automatically in the Dock at runtime and packaged into `BBC Repton.app` via `./bundle_app.sh`.
-- **Persistent Progress, Passwords & Level Select (`P` / `F4`)**: Automatically saves completed screens, discovered passwords, and the 8-entry high score table to `~/Library/Application Support/BBC Repton/progress.txt`. Pressing `P` or `F4` opens the unified Passwords screen (in both Hi-Res and BBC views) with manual password entry, a clickable Play (`▶`) button on every unlocked screen, pre-selection on the first uncompleted screen, and `ESC` / `F4` to exit cleanly.
-- **Built-in 12-key Function Key Strip** (`F1`–`F12`) at the bottom of the game window (clickable with mouse or triggered via `F1`–`F12`), dynamically displaying Xbox or custom PlayStation button glyphs when Controller mode is active, including `F4` Passwords & Level Select, `F9` Controller/Keyboard toggle, `F10` Full Screen toggle, and `F12` Hi-Res/BBC View toggle.
+- **Unified Packs, Passwords & Level Select (`P` / `F4`)**: Switch between **Repton 1**, **Prelude**, **Toccata**, **Finale**, and custom packs with clickable pack tabs (or `Left`/`Right` arrows), launch any unlocked screen with its Play (`▶`) button, or type/paste (`Cmd+V`) any password across all packs. Progress is saved independently per pack to `~/Library/Application Support/BBC Repton/progress.txt`.
 
-## Download & Running on macOS (Apple Silicon / M3)
+![Repton + Hi-Res Packs & Passwords Screen](assets/screenshots/hires_passwords.png)
+
+- **Dual Audio Engines (Authentic BBC SN76489 & Hi-Res Warm Soundscape)**: Real-time 4-channel SN76489 + MOS `SOUND`/`ENVELOPE` synthesis in BBC mode, switching seamlessly to a stereo 28-voice polyphonic warm synth + damped reverb in Hi-Res mode (`F12`).
+- **Interactive Mini-Map (`M` / `F3` / `Y` / `Triangle`)**: Works on Screens A–H of Repton 1 and all 8 screens of every Repton 3 pack, with a pulsing Repton position marker.
+- **Resizable Window & Full Screen (`F10` / `Cmd+F`)**: Smooth aspect-ratio-locked window resizing (`960:832`), native macOS Full Screen toggle, and a clickable 12-key Function Key Strip (`F1`–`F12`) with dynamic Xbox and colour-coded PlayStation glyphs when Controller mode (`F9`) is active.
+
+## Download & Running on macOS (Apple Silicon)
 
 ### Prebuilt macOS App (Recommended)
-Download the latest release (`BBC_Repton_v0.5_macOS_AppleSilicon.zip`) from the [GitHub Releases](https://github.com/Redbreva/BBC_Repton/releases/tag/v0.5) page, unzip, and move `BBC Repton.app` to `/Applications`.
+Download the latest release (`BBC_Repton_Plus_v0.6_macOS_AppleSilicon.zip`) from the [GitHub Releases](https://github.com/Redbreva/BBC_Repton/releases/tag/v0.6) page, unzip, and move `BBC Repton.app` to `/Applications`.
 
 ### Build from Source
 
@@ -45,8 +48,8 @@ open "BBC Repton.app"
 | Move Right | `X` | `→` |
 | Play / Resume | `SPACE` | `F1` |
 | Pause / Status Screen | `RETURN` | `F2` |
-| Mini-Map (Screens A–H) | `M` | `F3` |
-| Passwords & Level Select | `P` | `F4` *(type password or click `▶` on any unlocked screen)* |
+| Mini-Map | `M` | `F3` |
+| Packs, Passwords & Level Select | `P` | `F4` *(click Pack tabs or `←`/`→`; click `▶` to play)* |
 | Sound On / Off | `S` / `Q` | `F5` (toggle) |
 | Music On / Off | `D` / `W` | `F6` (toggle) |
 | Kill Repton (if trapped) | `ESCAPE` | `F7` *(in-game only)* |
@@ -57,11 +60,16 @@ open "BBC Repton.app"
 
 ### Controller Controls (Xbox & PS5 DualSense / PS4 DualShock)
 
-Supports both Bluetooth (via macOS `GameController.framework`) and USB (`gilrs`). Automatically switches to Controller mode when connected; toggle anytime with **`F9`** (or click `F9` on the strip). Keyboard shortcut keys (`M`, `P`, `R`, `SPACE`, `RETURN`, etc.) remain active while using a controller.
-
-- **D-Pad / Left Stick**: Move Repton *(D-Pad for crisp digital taps; Left Stick tuned with a `0.40` null zone, smoothing, axis dominance, and hold debounce)*
-- **A / Cross**: Play / Resume / Close Map / Continue (`SPACE`)
-- **B / Circle**: Status / Pause Screen (`RETURN`)
-- **Start / Options**: Status / Pause (in game) or Play (on menus)
-- **Y / Triangle**: Toggle Mini-Map (in-game & menu, Screens A–H)
+Supports both Bluetooth (via macOS `GameController.framework`) and USB (`gilrs`). Toggle anytime with **`F9`**:
+- **D-Pad / Left Stick**: Move Repton *(and navigate Packs/Levels on `F4`)*
+- **A / Cross**: Play / Resume / Close Map / Launch Level (`SPACE`)
+- **B / Circle**: Status / Pause / Back (`RETURN` / `ESC`)
+- **Y / Triangle**: Toggle Mini-Map
 - **LB + RB / L1 + R1**: Kill Repton (`ESCAPE`) — press both shoulder buttons together
+
+## Credits & Data Sources
+
+- **Original Games**: *Repton* (1985) and *Repton 3* (1986) by **Tim Tyler** & **Matthew Atkinson**, published by **Superior Software** for the BBC Micro.
+- **Repton 1 Disassembly**: Built from the documented 6502 disassembly at [ajgbarnes/bbc-micro-repton](https://github.com/ajgbarnes/bbc-micro-repton).
+- **Repton 3 Format Documentation**: [Decoding Repton](https://www.reptonresourcepage.co.uk/Downloads/Items/DecodingRepton.pdf) and the [Repton Resource Page](https://www.reptonresourcepage.co.uk/) by **Gerald J. Holdsworth**.
+- **Repton 3 Level Packs & Mechanics Reference**: [KRepton](https://github.com/martenjj/krepton) by **Jonathan Marten** and **Sandro Sigala** (GPL-2.0) — used as reference for BBC Repton 3 pack decoding (`ImporterBBC`), Repton 3 edge-case tick rules, and the **Prelude**, **Toccata**, and **Finale** screen datasets.

@@ -5,9 +5,9 @@
 //! packs opaque tiles for fast row `copy_from_slice` blitting, shares untinted objects
 //! across level palettes, and renders all text natively via macOS CoreText (`Avenir Next`).
 
-use crate::assets::{PASSWORDS, SCREEN_COLOURS};
 use crate::game::{GameMode, ReptonGame};
 use crate::mac_font::{MacFontRenderer, TextAlign, TextStyle};
+use crate::repton3::r3_obj;
 use crate::video::{GAME_H, WIN_H, WIN_W};
 
 /// 2× Retina super-sampled framebuffer dimensions for Hi-Res mode (`1920 × 1664`).
@@ -258,6 +258,25 @@ pub struct HiResRenderer {
     monster_stand: Sprite,
     monster_left: Sprite,
     monster_right: Sprite,
+    /// Repton 3 bespoke Hi-Res sprites at 192×192 (playfield) and 48×48 (mini-map)
+    r3_spirit_1: Sprite,
+    r3_spirit_2: Sprite,
+    r3_cage: Sprite,
+    r3_fungus: Sprite,
+    r3_transporter: Sprite,
+    r3_skull: Sprite,
+    r3_timebomb: Sprite,
+    r3_crown: Sprite,
+    r3_time_capsule: Sprite,
+    r3_wall_mirror: Sprite,
+    r3_mm_cage: Sprite,
+    r3_mm_fungus: Sprite,
+    r3_mm_transporter: Sprite,
+    r3_mm_skull: Sprite,
+    r3_mm_timebomb: Sprite,
+    r3_mm_crown: Sprite,
+    r3_mm_time_capsule: Sprite,
+    r3_mm_wall_mirror: Sprite,
     /// Illustrated banners scaled cleanly to 2×
     logo_banner: Sprite,
     finished_banner: Sprite,
@@ -548,6 +567,53 @@ impl HiResRenderer {
             .scaled(finished_raw.w * HIRES_SCALE, finished_raw.h * HIRES_SCALE)
             .into_sprite();
 
+        let load_r3_pair = |path: &str, bytes: &[u8]| -> (Sprite, Sprite) {
+            let img = RgbaImage::load(path, bytes);
+            let mm = img.scaled(24 * HIRES_SCALE, 24 * HIRES_SCALE).into_sprite();
+            let pf = img.scaled(OBJ_PX, OBJ_PX).into_sprite();
+            (pf, mm)
+        };
+        let (r3_spirit_1, _) = load_r3_pair(
+            "assets/sprites/r3_spirit_1.png",
+            include_bytes!("../assets/sprites/r3_spirit_1.png"),
+        );
+        let (r3_spirit_2, _) = load_r3_pair(
+            "assets/sprites/r3_spirit_2.png",
+            include_bytes!("../assets/sprites/r3_spirit_2.png"),
+        );
+        let (r3_cage, r3_mm_cage) = load_r3_pair(
+            "assets/sprites/r3_cage.png",
+            include_bytes!("../assets/sprites/r3_cage.png"),
+        );
+        let (r3_fungus, r3_mm_fungus) = load_r3_pair(
+            "assets/sprites/r3_fungus.png",
+            include_bytes!("../assets/sprites/r3_fungus.png"),
+        );
+        let (r3_transporter, r3_mm_transporter) = load_r3_pair(
+            "assets/sprites/r3_transporter.png",
+            include_bytes!("../assets/sprites/r3_transporter.png"),
+        );
+        let (r3_skull, r3_mm_skull) = load_r3_pair(
+            "assets/sprites/r3_skull.png",
+            include_bytes!("../assets/sprites/r3_skull.png"),
+        );
+        let (r3_timebomb, r3_mm_timebomb) = load_r3_pair(
+            "assets/sprites/r3_timebomb.png",
+            include_bytes!("../assets/sprites/r3_timebomb.png"),
+        );
+        let (r3_crown, r3_mm_crown) = load_r3_pair(
+            "assets/sprites/r3_crown.png",
+            include_bytes!("../assets/sprites/r3_crown.png"),
+        );
+        let (r3_time_capsule, r3_mm_time_capsule) = load_r3_pair(
+            "assets/sprites/r3_time_capsule.png",
+            include_bytes!("../assets/sprites/r3_time_capsule.png"),
+        );
+        let (r3_wall_mirror, r3_mm_wall_mirror) = load_r3_pair(
+            "assets/sprites/r3_wall_mirror.png",
+            include_bytes!("../assets/sprites/r3_wall_mirror.png"),
+        );
+
         Self {
             wall_variants,
             shared_objects,
@@ -558,6 +624,24 @@ impl HiResRenderer {
             monster_stand,
             monster_left,
             monster_right,
+            r3_spirit_1,
+            r3_spirit_2,
+            r3_cage,
+            r3_fungus,
+            r3_transporter,
+            r3_skull,
+            r3_timebomb,
+            r3_crown,
+            r3_time_capsule,
+            r3_wall_mirror,
+            r3_mm_cage,
+            r3_mm_fungus,
+            r3_mm_transporter,
+            r3_mm_skull,
+            r3_mm_timebomb,
+            r3_mm_crown,
+            r3_mm_time_capsule,
+            r3_mm_wall_mirror,
             logo_banner,
             finished_banner,
             font: MacFontRenderer::new(),
@@ -573,12 +657,72 @@ impl HiResRenderer {
         }
     }
 
-    fn variant_for_level(level: usize) -> usize {
-        match SCREEN_COLOURS[level % 12] {
+    fn variant_for_colour(phys: u8) -> usize {
+        match phys {
             4 => 1,
             5 => 2,
             6 => 3,
             _ => 0,
+        }
+    }
+
+    fn r3_object_sprite(&self, variant: usize, obj: u8) -> Option<&Sprite> {
+        match obj {
+            r3_obj::ROCK => Some(self.object_sprite(variant, 0x1D)),
+            r3_obj::DIAMOND => Some(self.object_sprite(variant, 0x1E)),
+            r3_obj::GROUND1 => Some(self.object_sprite(variant, 0x18)),
+            r3_obj::GROUND2 => Some(self.object_sprite(variant, 0x19)),
+            r3_obj::TIME_CAPSULE => Some(&self.r3_time_capsule),
+            r3_obj::SKULL => Some(&self.r3_skull),
+            r3_obj::EMPTY => None,
+            r3_obj::WALL => Some(self.object_sprite(variant, 0x08)),
+            r3_obj::WALL_WEST => Some(self.object_sprite(variant, 0x04)),
+            r3_obj::WALL_EAST => Some(self.object_sprite(variant, 0x05)),
+            r3_obj::WALL_NORTH => Some(self.object_sprite(variant, 0x06)),
+            r3_obj::WALL_SOUTH => Some(self.object_sprite(variant, 0x07)),
+            r3_obj::WALL_NW => Some(self.object_sprite(variant, 0x00)),
+            r3_obj::WALL_NE => Some(self.object_sprite(variant, 0x01)),
+            r3_obj::WALL_SW => Some(self.object_sprite(variant, 0x02)),
+            r3_obj::WALL_SE => Some(self.object_sprite(variant, 0x03)),
+            r3_obj::FILLED_WALL => Some(self.object_sprite(variant, 0x11)),
+            r3_obj::FILLED_NW => Some(self.object_sprite(variant, 0x09)),
+            r3_obj::FILLED_NE => Some(self.object_sprite(variant, 0x0A)),
+            r3_obj::FILLED_SW => Some(self.object_sprite(variant, 0x0B)),
+            r3_obj::FILLED_SE => Some(self.object_sprite(variant, 0x0C)),
+            r3_obj::WALL_MIRROR => Some(&self.r3_wall_mirror),
+            r3_obj::SAFE => Some(self.object_sprite(variant, 0x17)),
+            r3_obj::CAGE => Some(&self.r3_cage),
+            r3_obj::EGG => Some(self.object_sprite(variant, 0x1C)),
+            r3_obj::KEY => Some(self.object_sprite(variant, 0x1B)),
+            r3_obj::FUNGUS => Some(&self.r3_fungus),
+            r3_obj::TIMEBOMB => Some(&self.r3_timebomb),
+            r3_obj::TRANSPORTER => Some(&self.r3_transporter),
+            r3_obj::CROWN => Some(&self.r3_crown),
+            _ => None,
+        }
+    }
+
+    fn r3_minimap_sprite(&self, obj: u8) -> Option<&Sprite> {
+        match obj {
+            r3_obj::ROCK => Some(&self.minimap_objects[0x1D]),
+            r3_obj::DIAMOND => Some(&self.minimap_objects[0x1E]),
+            r3_obj::GROUND1 => Some(&self.minimap_objects[0x18]),
+            r3_obj::GROUND2 => Some(&self.minimap_objects[0x19]),
+            r3_obj::TIME_CAPSULE => Some(&self.r3_mm_time_capsule),
+            r3_obj::SKULL => Some(&self.r3_mm_skull),
+            r3_obj::EMPTY => None,
+            r3_obj::WALL..=r3_obj::WALL_SE => Some(&self.minimap_objects[0x08]),
+            r3_obj::FILLED_WALL..=r3_obj::FILLED_SE => Some(&self.minimap_objects[0x11]),
+            r3_obj::WALL_MIRROR => Some(&self.r3_mm_wall_mirror),
+            r3_obj::SAFE => Some(&self.minimap_objects[0x17]),
+            r3_obj::CAGE => Some(&self.r3_mm_cage),
+            r3_obj::EGG => Some(&self.minimap_objects[0x1C]),
+            r3_obj::KEY => Some(&self.minimap_objects[0x1B]),
+            r3_obj::FUNGUS => Some(&self.r3_mm_fungus),
+            r3_obj::TIMEBOMB => Some(&self.r3_mm_timebomb),
+            r3_obj::TRANSPORTER => Some(&self.r3_mm_transporter),
+            r3_obj::CROWN => Some(&self.r3_mm_crown),
+            _ => None,
         }
     }
 
@@ -686,7 +830,8 @@ impl HiResRenderer {
         };
 
         let map = game.map_objects();
-        let var_idx = Self::variant_for_level(game.level);
+        let is_r3 = game.is_repton3();
+        let var_idx = Self::variant_for_colour(game.current_wall_colour());
 
         let ox_min = vx.div_euclid(4) - 1;
         let ox_max = (vx + 31).div_euclid(4) + 1;
@@ -695,28 +840,40 @@ impl HiResRenderer {
 
         for oy in oy_min..=oy_max {
             for ox in ox_min..=ox_max {
-                let obj = if (0..32).contains(&ox) && (0..32).contains(&oy) {
-                    map[(oy as usize) * 32 + (ox as usize)]
-                } else {
-                    0x16
-                };
-                if obj >= 31 {
-                    continue;
-                }
                 let sx = VIEW_X0 + (ox * 4 - vx) * TILE_PX;
                 let sy = (oy * 4 - vy) * TILE_PX;
-                self.object_sprite(var_idx, obj as usize)
-                    .blit_clipped(fb, sx, sy, clip);
+                if is_r3 {
+                    let obj = if (0..32).contains(&ox) && (0..32).contains(&oy) {
+                        map[(oy as usize) * 32 + (ox as usize)]
+                    } else {
+                        r3_obj::WALL
+                    };
+                    if let Some(sp) = self.r3_object_sprite(var_idx, obj) {
+                        sp.blit_clipped(fb, sx, sy, clip);
+                    }
+                } else {
+                    let obj = if (0..32).contains(&ox) && (0..32).contains(&oy) {
+                        map[(oy as usize) * 32 + (ox as usize)]
+                    } else {
+                        0x16
+                    };
+                    if obj >= 31 {
+                        continue;
+                    }
+                    self.object_sprite(var_idx, obj as usize)
+                        .blit_clipped(fb, sx, sy, clip);
+                }
             }
         }
 
         let monster_hand_right = (game.main_loop_counter() & 0x08) != 0;
+        let hatch_done = if is_r3 { 96 } else { 128 };
         for (mx, my, wait) in game.active_monsters() {
             let sx = VIEW_X0 + ((mx.wrapping_sub(vx_u8) as i8) as isize) * TILE_PX;
             let sy = ((my.wrapping_sub(vy_u8) as i8) as isize) * TILE_PX;
             let sprite = if wait < 64 {
                 &self.egg_cracked
-            } else if wait < 128 {
+            } else if wait < hatch_done {
                 &self.monster_stand
             } else if monster_hand_right {
                 &self.monster_right
@@ -724,6 +881,19 @@ impl HiResRenderer {
                 &self.monster_left
             };
             sprite.blit_clipped(fb, sx, sy, clip);
+        }
+
+        if is_r3 {
+            for (spx, spy, frame) in game.active_spirits() {
+                let sx = VIEW_X0 + ((spx.wrapping_sub(vx_u8) as i8) as isize) * TILE_PX;
+                let sy = ((spy.wrapping_sub(vy_u8) as i8) as isize) * TILE_PX;
+                let sp = if (frame & 1) == 0 {
+                    &self.r3_spirit_1
+                } else {
+                    &self.r3_spirit_2
+                };
+                sp.blit_clipped(fb, sx, sy, clip);
+            }
         }
 
         let hide_repton = matches!(game.mode, GameMode::Dying { step, .. } if step >= 6);
@@ -769,13 +939,18 @@ impl HiResRenderer {
         self.monster_left
             .blit_clipped(fb, 756 * s, 410 * s, FULL_CLIP);
 
+        let subtitle = if game.is_repton3() {
+            format!("Repton +  •  Repton 3 ({})", game.current_pack_name())
+        } else {
+            "Repton +  •  Repton 1 (Superior Software)".to_string()
+        };
         self.draw_text_2x(
             fb,
             WIN_W as isize / 2,
             216,
-            "By Superior Software",
+            &subtitle,
             TextStyle {
-                size: 24.0,
+                size: 23.0,
                 bold: true,
                 rgb: 0x00FF_E252,
                 align: TextAlign::Center,
@@ -809,7 +984,7 @@ impl HiResRenderer {
                 if game.music_on { "On" } else { "Off" }.to_string(),
                 "(D / W)",
             ),
-            ("Password", PASSWORDS[game.level % 12].to_string(), ""),
+            ("Password", game.current_password(game.level).to_string(), ""),
         ];
 
         let label_st = TextStyle {
@@ -882,11 +1057,21 @@ impl HiResRenderer {
         Self::fill_rect(fb, 0, 0, WIN_W, GAME_H, 0x000E_111A);
         Self::fill_rect(fb, 96, 0, 768, GAME_H, 0x0010_1828);
         let map = game.map_objects();
+        let is_r3 = game.is_repton3();
         for y in 0..32usize {
             for x in 0..32usize {
-                let obj = map[y * 32 + x] as usize;
-                if obj < 31 {
-                    self.minimap_objects[obj].blit_clipped(
+                let obj = map[y * 32 + x];
+                if is_r3 {
+                    if let Some(sp) = self.r3_minimap_sprite(obj) {
+                        sp.blit_clipped(
+                            fb,
+                            VIEW_X0 + (x * mm_tile) as isize,
+                            (y * mm_tile) as isize,
+                            clip,
+                        );
+                    }
+                } else if (obj as usize) < 31 {
+                    self.minimap_objects[obj as usize].blit_clipped(
                         fb,
                         VIEW_X0 + (x * mm_tile) as isize,
                         (y * mm_tile) as isize,
@@ -983,10 +1168,10 @@ impl HiResRenderer {
         self.draw_text_2x(
             fb,
             WIN_W as isize / 2,
-            24,
-            "Passwords & Level Select",
+            22,
+            "Packs, Passwords & Level Select",
             TextStyle {
-                size: 28.0,
+                size: 27.0,
                 bold: true,
                 rgb: 0x00FF_E252,
                 align: TextAlign::Center,
@@ -994,22 +1179,70 @@ impl HiResRenderer {
             },
         );
 
-        // Manual password input bar at top
-        Self::fill_rect(fb, 104, 76, 752, 54, 0x0010_182A);
+        // Pack Selector Tab Bar (y = 104..138, x = 104..856 — matches game.pack_tab_at)
+        let pack_count = game.packs.len().min(6);
+        if pack_count > 1 {
+            let total_w = 752usize;
+            let gap = 8usize;
+            let tab_w = (total_w - gap * (pack_count - 1)) / pack_count;
+            for (idx, pack) in game.packs.iter().take(pack_count).enumerate() {
+                let tx = 104 + idx * (tab_w + gap);
+                let active = idx == game.browsing_pack_idx;
+                let hovered = game.hovered_pack_tab == Some(idx);
+                let bg = if active {
+                    0x0026_4878
+                } else if hovered {
+                    0x001E_345A
+                } else {
+                    0x0013_1E34
+                };
+                let border = if active {
+                    0x00FF_E252
+                } else if hovered {
+                    0x0078_F0A0
+                } else {
+                    0x003D_5075
+                };
+                Self::fill_rect(fb, tx, 104, tab_w, 34, bg);
+                Self::stroke_rect(fb, tx, 104, tab_w, 34, border);
+                self.draw_text_2x(
+                    fb,
+                    (tx + tab_w / 2) as isize,
+                    110,
+                    pack.name(),
+                    TextStyle {
+                        size: 17.0,
+                        bold: active || hovered,
+                        rgb: if active {
+                            0x00FF_F4B8
+                        } else if hovered {
+                            0x00FF_FFFF
+                        } else {
+                            0x00A8_BCE0
+                        },
+                        align: TextAlign::Center,
+                        shadow: active,
+                    },
+                );
+            }
+        }
+
+        // Manual password input bar
+        Self::fill_rect(fb, 104, 150, 752, 46, 0x0010_182A);
         let box_border = if game.password_error {
             0x00FF_6054
         } else {
             0x005A_7EB8
         };
-        Self::stroke_rect(fb, 104, 76, 752, 54, box_border);
+        Self::stroke_rect(fb, 104, 150, 752, 46, box_border);
 
         self.draw_text_2x(
             fb,
             124,
-            90,
+            162,
             "Enter password:",
             TextStyle {
-                size: 19.0,
+                size: 18.0,
                 bold: false,
                 rgb: 0x0094_A8CC,
                 align: TextAlign::Left,
@@ -1019,11 +1252,11 @@ impl HiResRenderer {
         let display = format!("{}_", game.text_buf);
         self.draw_text_2x(
             fb,
-            306,
-            88,
+            296,
+            160,
             &display,
             TextStyle {
-                size: 22.0,
+                size: 21.0,
                 bold: true,
                 rgb: 0x00FF_FFFF,
                 align: TextAlign::Left,
@@ -1034,7 +1267,7 @@ impl HiResRenderer {
             self.draw_text_2x(
                 fb,
                 840,
-                92,
+                163,
                 "Not recognised",
                 TextStyle {
                     size: 16.0,
@@ -1046,38 +1279,42 @@ impl HiResRenderer {
             );
         }
 
-        // 12-row Levels & Discovered Passwords card with clickable Play (▶) icon per unlocked row
-        Self::fill_rect(fb, 96, 152, 768, 548, 0x0016_2036);
-        Self::stroke_rect(fb, 96, 152, 768, 548, 0x0046_5A82);
+        // Levels & Discovered Passwords card for the selected pack
+        Self::fill_rect(fb, 96, 208, 768, 496, 0x0016_2036);
+        Self::stroke_rect(fb, 96, 208, 768, 496, 0x0046_5A82);
 
+        let pack = game.browsing_pack();
+        let pid = pack.id();
+        let num_levels = pack.num_levels();
+        let header_str = format!("{} — {}", pack.name(), pack.subtitle());
         self.draw_text_2x(
             fb,
             124,
-            168,
-            "Discovered Passwords — click a Play button to jump straight to that screen:",
+            220,
+            &header_str,
             TextStyle {
                 size: 16.0,
-                bold: false,
+                bold: true,
                 rgb: 0x00A8_BCE0,
                 align: TextAlign::Left,
                 shadow: false,
             },
         );
 
-        let next_lvl = game.progress.first_uncompleted_unlocked();
-        for (lvl, &password) in PASSWORDS.iter().enumerate() {
-            let row_y = 226 + lvl * 39;
-            let unlocked = game.progress.is_unlocked(lvl);
-            let completed = game.progress.is_completed(lvl);
+        let next_lvl = game.progress.first_uncompleted_unlocked_in(pid, num_levels);
+        for lvl in 0..num_levels {
+            let row_y = 252 + lvl * 37;
+            let unlocked = game.progress.is_unlocked_in(pid, lvl, num_levels);
+            let completed = game.progress.is_completed_in(pid, lvl, num_levels);
             let hovered = game.hovered_password_row == Some(lvl);
             let selected = lvl == game.selected_level;
 
             if hovered && unlocked {
-                Self::fill_rect(fb, 108, row_y, 744, 34, 0x002B_4474);
-                Self::stroke_rect(fb, 108, row_y, 744, 34, 0x0078_F0A0);
+                Self::fill_rect(fb, 108, row_y, 744, 32, 0x002B_4474);
+                Self::stroke_rect(fb, 108, row_y, 744, 32, 0x0078_F0A0);
             } else if selected && unlocked {
-                Self::fill_rect(fb, 108, row_y, 744, 34, 0x0020_3254);
-                Self::stroke_rect(fb, 108, row_y, 744, 34, 0x00FF_E252);
+                Self::fill_rect(fb, 108, row_y, 744, 32, 0x0020_3254);
+                Self::stroke_rect(fb, 108, row_y, 744, 32, 0x00FF_E252);
             }
 
             let letter = (b'A' + lvl as u8) as char;
@@ -1094,7 +1331,7 @@ impl HiResRenderer {
                 row_y as isize + 4,
                 &format!("Screen {}", letter),
                 TextStyle {
-                    size: 19.0,
+                    size: 18.0,
                     bold: hovered || selected || unlocked,
                     rgb: screen_col,
                     align: TextAlign::Left,
@@ -1117,7 +1354,7 @@ impl HiResRenderer {
                 row_y as isize + 4,
                 badge,
                 TextStyle {
-                    size: 17.0,
+                    size: 16.0,
                     bold: true,
                     rgb: badge_col,
                     align: TextAlign::Center,
@@ -1125,6 +1362,7 @@ impl HiResRenderer {
                 },
             );
 
+            let password = game.password_for_pack(game.browsing_pack_idx, lvl);
             let (pw_text, pw_col) = if unlocked {
                 (
                     password,
@@ -1143,7 +1381,7 @@ impl HiResRenderer {
                 row_y as isize + 4,
                 pw_text,
                 TextStyle {
-                    size: 19.0,
+                    size: 18.0,
                     bold: hovered || selected,
                     rgb: pw_col,
                     align: TextAlign::Left,
@@ -1161,19 +1399,19 @@ impl HiResRenderer {
                     0x001D_683A
                 };
                 let pill_border = if hovered { 0x00FF_FFFF } else { 0x0068_E890 };
-                Self::fill_rect(fb, 768, row_y + 4, 72, 26, pill_bg);
-                Self::stroke_rect(fb, 768, row_y + 4, 72, 26, pill_border);
-                Self::draw_play_triangle(fb, 797, row_y + 9, 15, 16, 0x00FF_FFFF);
+                Self::fill_rect(fb, 768, row_y + 3, 72, 26, pill_bg);
+                Self::stroke_rect(fb, 768, row_y + 3, 72, 26, pill_border);
+                Self::draw_play_triangle(fb, 797, row_y + 8, 15, 16, 0x00FF_FFFF);
             }
         }
 
         self.draw_text_2x(
             fb,
             WIN_W as isize / 2,
-            716,
-            "ESC or F4 to go back without changing level",
+            718,
+            "Click a Pack tab or use Left/Right arrows  •  ESC or F4 to go back",
             TextStyle {
-                size: 17.0,
+                size: 16.0,
                 bold: true,
                 rgb: 0x00B8_C8E4,
                 align: TextAlign::Center,
