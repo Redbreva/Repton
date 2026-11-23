@@ -1702,7 +1702,20 @@ impl ReptonGame {
         self.update_hi_score();
         self.screen.clear();
         self.screen.reset_default_palette();
-        self.screen.draw_repton_logo(1);
+        self.screen.draw_repton_logo_shifted(1, 1);
+        // Crisp yellow "+" in cols 30..=31 (completely clear of "N" in cols 26..=29)
+        const PLUS_TOP: [u8; 8] = [0x00, 0x00, 0x00, 0x00, 0x10, 0x10, 0x10, 0x10];
+        const PLUS_TOP_R: [u8; 8] = [0x00, 0x00, 0x00, 0x00, 0x80, 0x80, 0x80, 0x80];
+        const PLUS_MID_L: [u8; 8] = [0x10, 0x10, 0x70, 0x70, 0x70, 0x70, 0x10, 0x10];
+        const PLUS_MID_R: [u8; 8] = [0x80, 0x80, 0xE0, 0xE0, 0xE0, 0xE0, 0x80, 0x80];
+        const PLUS_BOT: [u8; 8] = [0x10, 0x10, 0x10, 0x10, 0x00, 0x00, 0x00, 0x00];
+        const PLUS_BOT_R: [u8; 8] = [0x80, 0x80, 0x80, 0x80, 0x00, 0x00, 0x00, 0x00];
+        self.screen.draw_raw_cell(30, 2, &PLUS_TOP);
+        self.screen.draw_raw_cell(31, 2, &PLUS_TOP_R);
+        self.screen.draw_raw_cell(30, 3, &PLUS_MID_L);
+        self.screen.draw_raw_cell(31, 3, &PLUS_MID_R);
+        self.screen.draw_raw_cell(30, 4, &PLUS_BOT);
+        self.screen.draw_raw_cell(31, 4, &PLUS_BOT_R);
 
         self.screen.colour_mask = 0xF0;
         let banner = if self.is_repton3() {
@@ -2112,7 +2125,20 @@ impl ReptonGame {
     fn render_high_score_table(&mut self) {
         self.screen.clear();
         self.screen.reset_default_palette();
-        self.screen.draw_repton_logo(1);
+        self.screen.draw_repton_logo_shifted(1, 1);
+        // Crisp yellow "+" in cols 30..=31 (completely clear of "N" in cols 26..=29)
+        const PLUS_TOP: [u8; 8] = [0x00, 0x00, 0x00, 0x00, 0x10, 0x10, 0x10, 0x10];
+        const PLUS_TOP_R: [u8; 8] = [0x00, 0x00, 0x00, 0x00, 0x80, 0x80, 0x80, 0x80];
+        const PLUS_MID_L: [u8; 8] = [0x10, 0x10, 0x70, 0x70, 0x70, 0x70, 0x10, 0x10];
+        const PLUS_MID_R: [u8; 8] = [0x80, 0x80, 0xE0, 0xE0, 0xE0, 0xE0, 0x80, 0x80];
+        const PLUS_BOT: [u8; 8] = [0x10, 0x10, 0x10, 0x10, 0x00, 0x00, 0x00, 0x00];
+        const PLUS_BOT_R: [u8; 8] = [0x80, 0x80, 0x80, 0x80, 0x00, 0x00, 0x00, 0x00];
+        self.screen.draw_raw_cell(30, 2, &PLUS_TOP);
+        self.screen.draw_raw_cell(31, 2, &PLUS_TOP_R);
+        self.screen.draw_raw_cell(30, 3, &PLUS_MID_L);
+        self.screen.draw_raw_cell(31, 3, &PLUS_MID_R);
+        self.screen.draw_raw_cell(30, 4, &PLUS_BOT);
+        self.screen.draw_raw_cell(31, 4, &PLUS_BOT_R);
         self.screen.colour_mask = 0xF0;
         let banner = if self.is_repton3() {
             format!("Repton Plus - {}", self.current_pack_name())

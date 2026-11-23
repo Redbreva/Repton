@@ -13,12 +13,28 @@
 
 use gilrs::{Axis, Button, GamepadId, Gilrs};
 
-use crate::game::{GameMode, InputState};
-
 const DEADZONE: f32 = 0.40;
 const AXIS_DOMINANCE: f32 = 1.25;
 const STICK_SMOOTHING: f32 = 0.45;
 const STICK_HOLD_FRAMES: u8 = 3; // ~60 ms at 50 Hz to avoid accidental twitch moves
+
+#[derive(Clone, Copy, Default)]
+pub struct PadInput {
+    pub up: bool,
+    pub down: bool,
+    pub left: bool,
+    pub right: bool,
+    pub space_pressed: bool,
+    pub return_pressed: bool,
+    pub escape_pressed: bool,
+    pub map_pressed: bool,
+    pub password_pressed: bool,
+    pub restart_pressed: bool,
+    pub sound_on_pressed: bool,
+    pub sound_off_pressed: bool,
+    pub music_on_pressed: bool,
+    pub music_off_pressed: bool,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PadStyle {
@@ -178,8 +194,8 @@ impl Pad {
         })
     }
 
-    /// Poll controller connection state and return `InputState` if Controller mode is active.
-    pub fn poll(&mut self, mode: GameMode) -> Option<InputState> {
+    /// Poll controller connection state and return `PadInput` if Controller mode is active.
+    pub fn poll(&mut self, in_game: bool, on_password: bool) -> Option<PadInput> {
         let reading = self.read();
         let now_connected = reading.is_some();
         if now_connected != self.connected {
@@ -278,9 +294,7 @@ impl Pad {
             self.pending_frames = 0;
         }
 
-        let in_game = matches!(mode, GameMode::Playing);
-        let on_password = matches!(mode, GameMode::PasswordEntry);
-        Some(InputState {
+        Some(PadInput {
             up,
             down,
             left,
@@ -289,7 +303,7 @@ impl Pad {
             return_pressed: (!on_password && east_edge) || (in_game && start_edge),
             escape_pressed: kill_chord_edge || select_edge || (on_password && east_edge),
             map_pressed: north_edge,
-            ..InputState::default()
+            ..PadInput::default()
         })
     }
 }

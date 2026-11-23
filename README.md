@@ -22,20 +22,30 @@ A standalone, native Rust macOS conversion of **Superior Software's BBC Micro Re
 
 ## Download & Running on macOS (Apple Silicon)
 
-### Prebuilt macOS App (Recommended)
-Download the latest release (`BBC_Repton_Plus_v0.6_macOS_AppleSilicon.zip`) from the [GitHub Releases](https://github.com/Redbreva/BBC_Repton/releases/tag/v0.6) page, unzip, and move `BBC Repton.app` to `/Applications`.
+This repository builds **two standalone macOS apps** sharing the core BBC Micro audio, video, controller, and platform library (`src/lib.rs`):
+- **`BBC Repton.app` (`Repton +`)**: Classic Repton 1 (A–L) + Repton 3 (**Prelude**, **Toccata**, **Finale** + custom BBC Repton 3 packs).
+- **`BBC Repton 2.app` (`Repton 2`)**: Standalone persistent 16-screen RPG world engine (Screens A–P, 64 cross-screen transporters, 42 dynamic jigsaw puzzle pieces, 5 Guardian Skull pairs, Screen A meteor shower, full world Save/Load, and 16-screen World Mini-Map).
+
+### Prebuilt macOS Apps (Recommended)
+Download the latest release from the [GitHub Releases](https://github.com/Redbreva/BBC_Repton/releases/tag/v0.7) page:
+- **Repton + (Repton 1 & Repton 3)**: `BBC_Repton_Plus_v0.7_macOS_AppleSilicon.zip` → unzip and move `BBC Repton.app` to `/Applications`.
+- **Repton 2 (16-Screen World Quest)**: `BBC_Repton_2_v0.7_macOS_AppleSilicon.zip` → unzip and move `BBC Repton 2.app` to `/Applications`.
 
 ### Build from Source
 
 ```bash
+# Run Repton + (Repton 1 & Repton 3)
 cargo run --release
+
+# Run Repton 2 (Standalone 16-Screen World Quest)
+cargo run --release --bin bbc_repton2
 ```
 
-Or build the standalone macOS app bundle (`BBC Repton.app`):
+Or build both standalone macOS app bundles:
 
 ```bash
-./bundle_app.sh
-open "BBC Repton.app"
+./bundle_app.sh && open "BBC Repton.app"
+./bundle_repton2.sh && open "BBC Repton 2.app"
 ```
 
 ## Controls
@@ -69,7 +79,8 @@ Supports both Bluetooth (via macOS `GameController.framework`) and USB (`gilrs`)
 
 ## Credits & Data Sources
 
-- **Original Games**: *Repton* (1985) and *Repton 3* (1986) by **Tim Tyler** & **Matthew Atkinson**, published by **Superior Software** for the BBC Micro.
+- **Original Games**: *Repton* (1985), *Repton 2* (1985), and *Repton 3* (1986) by **Tim Tyler** & **Matthew Atkinson**, published by **Superior Software** for the BBC Micro.
 - **Repton 1 Disassembly**: Built from the documented 6502 disassembly at [ajgbarnes/bbc-micro-repton](https://github.com/ajgbarnes/bbc-micro-repton).
+- **Repton 2 Disassembly & Binary Data**: Built from the authentic BBC Micro disassembly and binary image at [gfoot/repton2disassembly](https://github.com/gfoot/repton2disassembly).
 - **Repton 3 Format Documentation**: [Decoding Repton](https://www.reptonresourcepage.co.uk/Downloads/Items/DecodingRepton.pdf) and the [Repton Resource Page](https://www.reptonresourcepage.co.uk/) by **Gerald J. Holdsworth**.
 - **Repton 3 Level Packs & Mechanics Reference**: [KRepton](https://github.com/martenjj/krepton) by **Jonathan Marten** and **Sandro Sigala** (GPL-2.0) — used as reference for BBC Repton 3 pack decoding (`ImporterBBC`), Repton 3 edge-case tick rules, and the **Prelude**, **Toccata**, and **Finale** screen datasets.

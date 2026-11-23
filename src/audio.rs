@@ -396,7 +396,6 @@ pub struct BbcAudio {
 }
 
 impl BbcAudio {
-    #[cfg(test)]
     pub fn silent_for_test() -> Self {
         Self {
             events: Arc::new(Mutex::new(VecDeque::with_capacity(EVENT_QUEUE_CAP))),

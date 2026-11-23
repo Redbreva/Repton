@@ -1,26 +1,14 @@
 //! BBC Micro Repton (1985, Tim Tyler / Superior Software) — Standalone Native Rust Edition.
 
-mod assets;
-mod audio;
+pub use bbc_repton::{assets, audio, key_strip, pad, soundscape, video};
+#[cfg(target_os = "macos")]
+pub use bbc_repton::{gc_pad, mac_font, mac_icon, mac_objc, mac_window};
+
 mod game;
 mod game_r3;
-#[cfg(target_os = "macos")]
-mod gc_pad;
 mod hires;
-mod key_strip;
-#[cfg(target_os = "macos")]
-mod mac_font;
-#[cfg(target_os = "macos")]
-mod mac_icon;
-#[cfg(target_os = "macos")]
-mod mac_objc;
-#[cfg(target_os = "macos")]
-mod mac_window;
-mod pad;
 mod progress;
 mod repton3;
-mod soundscape;
-mod video;
 
 use std::time::{Duration, Instant};
 
@@ -163,7 +151,10 @@ fn main() {
             flash_btn = Some((9, 8));
         }
 
-        let pad_input = pad.poll(game.mode);
+        let pad_input = pad.poll(
+            matches!(game.mode, crate::game::GameMode::Playing),
+            matches!(game.mode, crate::game::GameMode::PasswordEntry),
+        );
 
         if game.is_text_entry() {
             if cmd_v_pressed {

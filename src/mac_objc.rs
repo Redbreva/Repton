@@ -1,3 +1,4 @@
+#![allow(clippy::missing_safety_doc)]
 //! Shared Objective-C runtime FFI helpers for macOS (`AppKit` / `GameController`).
 //!
 //! Isolates raw `objc_msgSend` casts and autorelease pool management in one module

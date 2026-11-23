@@ -150,6 +150,15 @@ impl BbcScreen {
         }
     }
 
+    /// Write an arbitrary 8-byte MODE 5 cell directly to screen cell `(cx, cy)`.
+    #[inline]
+    pub fn draw_raw_cell(&mut self, cx: usize, cy: usize, cell: &[u8; 8]) {
+        let dst = self.cell_offset(cx, cy);
+        for (i, &b) in cell.iter().enumerate() {
+            self.vram[(dst + i) & 0x1FFF] = b;
+        }
+    }
+
     /// Write a single 8-byte character cell `(px, py)` (each `0..4`) from a 128-byte BBC Repton 3 sprite
     /// to screen cell `(cx, cy)`.
     #[inline]
@@ -236,12 +245,21 @@ impl BbcScreen {
 
     /// Draw the 32×6 tile REPTON logo starting at row `start_y` (`1` on status/HS, `3` on name entry).
     pub fn draw_repton_logo(&mut self, start_y: usize) {
+        self.draw_repton_logo_shifted(start_y, 0);
+    }
+
+    /// Draw the 32×6 tile REPTON logo shifted left by `shift_left` columns so cols `30..=31`
+    /// stay completely free for a non-overlapping `+` or `2` badge.
+    pub fn draw_repton_logo_shifted(&mut self, start_y: usize, shift_left: usize) {
         self.colour_mask = 0x0F; // Red on Black
-        self.cursor_x = 0;
-        self.cursor_y = start_y;
-        for &tile in &REPTON_LOGO {
-            self.draw_tile_masked(self.cursor_x, self.cursor_y, tile, self.colour_mask);
-            self.advance_cursor();
+        for row in 0..6usize {
+            for col in shift_left..32usize {
+                let tile = REPTON_LOGO[row * 32 + col];
+                self.draw_tile_masked(col - shift_left, start_y + row, tile, self.colour_mask);
+            }
+            for col in (32 - shift_left)..32usize {
+                self.blank_cell(col, start_y + row);
+            }
         }
     }
 

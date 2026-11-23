@@ -1,8 +1,9 @@
 [package]
 name = "bbc_repton"
-version = "0.6.0"
+version = "0.7.0"
 edition = "2021"
-description = "Repton + — BBC Micro Repton 1 & Repton 3 (Superior Software) Standalone Native Rust Edition"
+default-run = "bbc_repton"
+description = "Repton + — BBC Micro Repton 1 & Repton 3 (Superior Software) + Standalone Repton 2 Native Rust Edition"
 
 [dependencies]
 minifb = "0.27"

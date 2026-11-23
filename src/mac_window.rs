@@ -1,3 +1,4 @@
+#![allow(clippy::not_unsafe_ptr_arg_deref)]
 //! macOS native window helpers via Cocoa (`NSWindow`) FFI.
 //!
 //! Configures smooth aspect-ratio-locked resizing (`setContentAspectRatio:`),
