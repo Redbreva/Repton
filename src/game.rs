@@ -16,6 +16,8 @@ use crate::assets::{
 };
 use crate::audio::BbcAudio;
 use crate::key_strip::{StripAction, StripState};
+use crate::pad::PadStyle;
+use crate::progress::ProgressData;
 use crate::video::BbcScreen;
 
 // Object IDs (0x00..=0x1F)
@@ -103,10 +105,6 @@ pub enum GameMode {
     },
     MiniMap,
     PasswordEntry,
-    PasswordFeedback {
-        matched: bool,
-        wait_vsyncs: u8,
-    },
     HighScoreEntry,
     HighScoreTable,
     Completed,
@@ -153,6 +151,15 @@ pub struct ReptonGame {
     music_enabled: bool,
     map_return_to_play: bool,
 
+    // Persistent progress (completed/unlocked levels & high scores) + Passwords screen state
+    pub progress: ProgressData,
+    pub selected_level: usize,
+    pub hovered_password_row: Option<usize>,
+    pub password_error: bool,
+    levels_return_to_play: bool,
+    nav_prev_up: bool,
+    nav_prev_down: bool,
+
     // Text input buffer (for Password / High Score name, max 22 chars)
     pub text_buf: String,
 
@@ -166,12 +173,17 @@ pub struct ReptonGame {
 
 impl ReptonGame {
     pub fn new() -> Self {
-        let high_scores = (0..8)
-            .map(|i| HighScoreEntry {
-                score: (8 - i as u32) * 1000,
-                name: "* Superior Software *".to_string(),
+        let progress = ProgressData::load();
+        let high_scores: Vec<HighScoreEntry> = progress
+            .high_scores
+            .iter()
+            .map(|(score, name)| HighScoreEntry {
+                score: *score,
+                name: name.clone(),
             })
             .collect();
+        let hi_score = high_scores.first().map(|e| e.score).unwrap_or(8000);
+        let selected_level = progress.first_uncompleted_unlocked();
 
         let mut g = Self {
             screen: BbcScreen::new(),
@@ -180,7 +192,7 @@ impl ReptonGame {
             started_on_level: 0,
             lives: 3,
             score: 0,
-            hi_score: 8000,
+            hi_score,
             time_left: 6000,
             diamonds_left: 0,
             sound_on: true,
@@ -199,6 +211,13 @@ impl ReptonGame {
             music_note_idx: 0xFF,
             music_enabled: false,
             map_return_to_play: false,
+            progress,
+            selected_level,
+            hovered_password_row: None,
+            password_error: false,
+            levels_return_to_play: false,
+            nav_prev_up: false,
+            nav_prev_down: false,
             text_buf: String::new(),
             high_scores,
             restart_hides_hs: true,
@@ -266,6 +285,7 @@ impl ReptonGame {
         &self,
         controller_connected: bool,
         use_controller: bool,
+        pad_style: PadStyle,
         fullscreen: bool,
         hires: bool,
     ) -> StripState {
@@ -274,11 +294,13 @@ impl ReptonGame {
             music_on: self.music_on,
             in_game: matches!(self.mode, GameMode::Playing),
             on_status: matches!(self.mode, GameMode::Status),
-            can_password: matches!(self.mode, GameMode::Status) && self.is_new_game_unstarted(),
+            can_password: matches!(self.mode, GameMode::Status | GameMode::Playing),
+            on_password: matches!(self.mode, GameMode::PasswordEntry),
             can_map: self.level < 8,
             on_map: matches!(self.mode, GameMode::MiniMap),
             controller_connected,
             use_controller,
+            pad_style,
             fullscreen,
             hires,
         }
@@ -286,7 +308,13 @@ impl ReptonGame {
 
     /// Handle a click or F-key press from the bottom function key strip.
     pub fn handle_strip_action(&mut self, action: StripAction, audio: &BbcAudio) {
-        if self.is_text_entry() {
+        if self.mode == GameMode::HighScoreEntry {
+            return;
+        }
+        if self.mode == GameMode::PasswordEntry {
+            if action == StripAction::Password {
+                self.close_password_screen();
+            }
             return;
         }
         match action {
@@ -332,11 +360,11 @@ impl ReptonGame {
                     }
                 }
             }
-            StripAction::Password => {
-                if self.mode == GameMode::Status && self.is_new_game_unstarted() {
-                    self.enter_password_screen();
-                }
-            }
+            StripAction::Password => match self.mode {
+                GameMode::Status => self.open_password_screen(false, audio),
+                GameMode::Playing => self.open_password_screen(true, audio),
+                _ => {}
+            },
             StripAction::ToggleSound => {
                 self.sound_on = !self.sound_on;
                 if !self.sound_on {
@@ -356,7 +384,7 @@ impl ReptonGame {
                 }
             }
             StripAction::KillRepton => {
-                if matches!(self.mode, GameMode::Playing | GameMode::Status) {
+                if matches!(self.mode, GameMode::Playing) {
                     self.begin_kill_repton(audio);
                 }
             }
@@ -383,6 +411,7 @@ impl ReptonGame {
             || (0x61..=0x7A).contains(&b);
         if allowed && self.text_buf.len() < 22 {
             self.text_buf.push(ch);
+            self.password_error = false;
             self.redraw_text_input();
         }
     }
@@ -392,6 +421,7 @@ impl ReptonGame {
             return;
         }
         if self.text_buf.pop().is_some() {
+            self.password_error = false;
             self.redraw_text_input();
         }
     }
@@ -399,35 +429,24 @@ impl ReptonGame {
     pub fn submit_text(&mut self, audio: &BbcAudio) {
         match self.mode {
             GameMode::PasswordEntry => {
-                let entered = self.text_buf.trim().to_ascii_lowercase();
-                let mut found = None;
-                for (i, &pw) in PASSWORDS.iter().enumerate() {
-                    if entered == pw.to_ascii_lowercase() {
-                        found = Some(i);
-                        break;
-                    }
+                let entered = self.text_buf.trim();
+                if entered.is_empty() {
+                    self.launch_level(self.selected_level, audio);
+                    return;
                 }
+                let found = PASSWORDS
+                    .iter()
+                    .position(|pw| entered.eq_ignore_ascii_case(pw));
                 if let Some(lvl) = found {
-                    self.level = lvl;
-                    self.started_on_level = lvl;
-                    self.screen.colour_mask = 0xF0;
-                    let letter = (b'A' + lvl as u8) as char;
-                    self.screen.write_str(11, 16, &format!("Screen {}", letter));
-                    self.load_level(lvl);
-                    self.reset_life_state();
-                    self.mode = GameMode::PasswordFeedback {
-                        matched: true,
-                        wait_vsyncs: 30,
-                    };
+                    if self.progress.mark_unlocked(lvl) {
+                        self.progress.save();
+                    }
+                    self.password_error = false;
+                    self.launch_level(lvl, audio);
                 } else {
-                    self.screen.colour_mask = 0xF0;
-                    self.screen.write_str(4, 12, "Password not recognised");
-                    self.mode = GameMode::PasswordFeedback {
-                        matched: false,
-                        wait_vsyncs: 30,
-                    };
+                    self.password_error = true;
+                    self.render_password_screen();
                 }
-                let _ = audio;
             }
             GameMode::HighScoreEntry => {
                 let name = if self.text_buf.trim().is_empty() {
@@ -448,6 +467,12 @@ impl ReptonGame {
                     };
                 }
                 self.high_scores.sort_by_key(|a| std::cmp::Reverse(a.score));
+                self.progress.high_scores = self
+                    .high_scores
+                    .iter()
+                    .map(|e| (e.score, e.name.clone()))
+                    .collect();
+                self.progress.save();
                 self.render_high_score_table();
                 self.mode = GameMode::HighScoreTable;
             }
@@ -456,14 +481,15 @@ impl ReptonGame {
     }
 
     fn redraw_text_input(&mut self) {
-        let (x0, y0) = match self.mode {
-            GameMode::PasswordEntry => (4, 6),
-            GameMode::HighScoreEntry => (3, 22),
-            _ => return,
-        };
-        self.screen.colour_mask = 0xF0;
-        let padded = format!("{:<22}", self.text_buf);
-        self.screen.write_str(x0, y0, &padded[..22]);
+        match self.mode {
+            GameMode::PasswordEntry => self.render_password_screen(),
+            GameMode::HighScoreEntry => {
+                self.screen.colour_mask = 0xF0;
+                let padded = format!("{:<22}", self.text_buf);
+                self.screen.write_str(3, 22, &padded[..22]);
+            }
+            _ => {}
+        }
     }
 
     /// Advance the game by one 50 Hz BBC Micro VSYNC tick (20 ms).
@@ -539,13 +565,11 @@ impl ReptonGame {
         // 3. State machine
         match self.mode {
             GameMode::Status => {
-                if input.password_pressed && self.is_new_game_unstarted() {
-                    self.enter_password_screen();
+                if input.password_pressed {
+                    self.open_password_screen(false, audio);
                 } else if input.map_pressed && self.level < 8 {
                     self.map_return_to_play = false;
                     self.begin_dissolve(DissolveTarget::MiniMap);
-                } else if input.escape_pressed {
-                    self.begin_kill_repton(audio);
                 } else if input.space_pressed {
                     self.start_or_resume_from_status(audio);
                 }
@@ -650,6 +674,10 @@ impl ReptonGame {
                     self.music_enabled = false;
                     audio.flush_all();
                     self.begin_dissolve(DissolveTarget::MiniMap);
+                    return;
+                }
+                if input.password_pressed {
+                    self.open_password_screen(true, audio);
                     return;
                 }
                 if input.escape_pressed {
@@ -772,22 +800,6 @@ impl ReptonGame {
             }
 
             GameMode::PasswordEntry | GameMode::HighScoreEntry => {}
-
-            GameMode::PasswordFeedback {
-                matched,
-                wait_vsyncs,
-            } => {
-                if wait_vsyncs > 1 {
-                    self.mode = GameMode::PasswordFeedback {
-                        matched,
-                        wait_vsyncs: wait_vsyncs - 1,
-                    };
-                } else if matched {
-                    self.start_or_resume_from_status(audio);
-                } else {
-                    self.start_fresh_game(true);
-                }
-            }
 
             GameMode::HighScoreTable => {
                 if input.space_pressed {
@@ -1056,6 +1068,10 @@ impl ReptonGame {
         {
             self.music_enabled = false;
             audio.flush_all();
+            let completed_lvl = self.level;
+            if self.progress.mark_completed(completed_lvl) {
+                self.progress.save();
+            }
             self.level += 1;
             if self.level >= 12 {
                 self.render_completed_screen();
@@ -1632,6 +1648,183 @@ impl ReptonGame {
         }
     }
 
+    pub fn open_password_screen(&mut self, from_playing: bool, audio: &BbcAudio) {
+        self.levels_return_to_play = from_playing;
+        self.music_enabled = false;
+        audio.flush_all();
+        self.text_buf.clear();
+        self.password_error = false;
+        self.hovered_password_row = None;
+        self.selected_level = self.progress.first_uncompleted_unlocked();
+        self.nav_prev_up = false;
+        self.nav_prev_down = false;
+        self.render_password_screen();
+        self.mode = GameMode::PasswordEntry;
+    }
+
+    pub fn close_password_screen(&mut self) {
+        self.password_error = false;
+        self.hovered_password_row = None;
+        if self.levels_return_to_play {
+            self.levels_return_to_play = false;
+            self.begin_dissolve(DissolveTarget::LevelDraw);
+        } else {
+            self.render_status_screen();
+            self.mode = GameMode::Status;
+        }
+    }
+
+    pub fn launch_level(&mut self, lvl: usize, audio: &BbcAudio) {
+        let lvl = lvl.min(11);
+        if !self.progress.is_unlocked(lvl) {
+            return;
+        }
+        self.levels_return_to_play = false;
+        self.password_error = false;
+        self.hovered_password_row = None;
+        self.level = lvl;
+        self.started_on_level = lvl;
+        self.lives = 3;
+        self.score = 0;
+        self.load_level(lvl);
+        self.reset_life_state();
+        self.start_or_resume_from_status(audio);
+    }
+
+    /// Handle Up/Down/Select/Cancel navigation on the unified Password & Levels screen.
+    pub fn handle_password_nav(
+        &mut self,
+        up: bool,
+        down: bool,
+        launch: bool,
+        cancel: bool,
+        audio: &BbcAudio,
+    ) {
+        let up_edge = up && !self.nav_prev_up;
+        let down_edge = down && !self.nav_prev_down;
+        self.nav_prev_up = up;
+        self.nav_prev_down = down;
+
+        if cancel {
+            self.close_password_screen();
+        } else if up_edge {
+            self.selected_level = self.progress.step_unlocked(self.selected_level, -1);
+            self.render_password_screen();
+        } else if down_edge {
+            self.selected_level = self.progress.step_unlocked(self.selected_level, 1);
+            self.render_password_screen();
+        } else if launch {
+            self.launch_level(self.selected_level, audio);
+        }
+    }
+
+    /// Hit-test a logical `960 × 768` mouse position against the 12 level rows
+    /// on the unified Password screen (returns `Some(lvl)` only if that level is unlocked).
+    pub fn password_row_at(&self, fx: f32, fy: f32, hires: bool) -> Option<usize> {
+        if self.mode != GameMode::PasswordEntry {
+            return None;
+        }
+        let lvl = if hires {
+            if !(104.0..=856.0).contains(&fx) || fy < 226.0 {
+                return None;
+            }
+            let rel_y = fy - 226.0;
+            let row = (rel_y / 39.0) as usize;
+            let in_row = rel_y - (row as f32) * 39.0;
+            if row < 12 && in_row <= 34.0 {
+                row
+            } else {
+                return None;
+            }
+        } else {
+            if !(96.0..=864.0).contains(&fx) || fy < 144.0 {
+                return None;
+            }
+            let char_row = (fy / 24.0) as usize;
+            if (6..30).contains(&char_row) && (char_row - 6).is_multiple_of(2) {
+                (char_row - 6) / 2
+            } else {
+                return None;
+            }
+        };
+        if self.progress.is_unlocked(lvl) {
+            Some(lvl)
+        } else {
+            None
+        }
+    }
+
+    /// Update hovered row on the Password screen and refresh BBC VRAM if it changed.
+    pub fn set_hovered_password_row(&mut self, row: Option<usize>) {
+        if self.hovered_password_row != row {
+            self.hovered_password_row = row;
+            if self.mode == GameMode::PasswordEntry {
+                self.render_password_screen();
+            }
+        }
+    }
+
+    fn render_password_screen(&mut self) {
+        self.screen.clear();
+        self.screen.reset_default_palette();
+        self.screen.colour_mask = 0xF0; // Yellow
+        self.screen.write_str(4, 1, "PASSWORDS - LEVEL SELECT");
+
+        self.screen.colour_mask = 0xFF; // Green
+        self.screen.write_str(1, 3, "Type:");
+        self.screen.colour_mask = 0xF0; // Yellow
+        let typed = format!("{}-", self.text_buf);
+        let padded = format!("{:<22}", typed);
+        self.screen.write_str(7, 3, &padded[..22]);
+        if self.password_error {
+            self.screen.colour_mask = 0x0F; // Red
+            self.screen.write_str(4, 4, "Password not recognised");
+        }
+
+        let next_lvl = self.progress.first_uncompleted_unlocked();
+        let active_row = self.hovered_password_row.unwrap_or(self.selected_level);
+        for (lvl, &password) in PASSWORDS.iter().enumerate() {
+            let y = 6 + lvl * 2;
+            let letter = (b'A' + lvl as u8) as char;
+            let unlocked = self.progress.is_unlocked(lvl);
+            let completed = self.progress.is_completed(lvl);
+            let is_active = unlocked && lvl == active_row;
+
+            if is_active {
+                // Bright yellow selector arrow on the left of the active row
+                self.screen.draw_play_arrow(1, y, 0xF0);
+                self.screen.colour_mask = 0xF0; // Yellow = selected / hovered
+            } else if unlocked {
+                self.screen.colour_mask = 0xFF; // Green = unlocked
+            } else {
+                self.screen.colour_mask = 0x0F; // Red = locked
+            }
+
+            let tag = if completed {
+                "DONE"
+            } else if unlocked && lvl == next_lvl {
+                "NEXT"
+            } else if unlocked {
+                "OPEN"
+            } else {
+                "----"
+            };
+            let pw = if unlocked { password } else { "--------" };
+            let line = format!("{} {} {}", letter, tag, pw);
+            let clamped: String = line.chars().take(25).collect();
+            self.screen.write_str(3, y, &clamped);
+
+            if unlocked {
+                // Crisp Play triangle icon on the right of every unlocked row
+                self.screen
+                    .draw_play_arrow(30, y, if is_active { 0xF0 } else { 0xFF });
+            }
+        }
+
+        self.screen.colour_mask = 0x0F; // Red
+        self.screen.write_str(2, 30, "Click row to Play   ESC:Back");
+    }
+
     fn render_minimap(&mut self) {
         self.screen.clear();
         self.screen.set_minimap_palette();
@@ -1644,18 +1837,6 @@ impl ReptonGame {
         }
         let (rx, ry) = self.repton_map_pos();
         self.screen.draw_minimap_marker(rx, ry, true);
-    }
-
-    fn enter_password_screen(&mut self) {
-        self.text_buf.clear();
-        self.screen.clear();
-        self.screen.reset_default_palette();
-        self.screen.colour_mask = 0xF0;
-        self.screen.write_str(7, 4, "Enter password:");
-        self.screen.colour_mask = 0xFF;
-        self.screen.write_str(3, 6, "&");
-        self.screen.write_str(26, 6, "&");
-        self.mode = GameMode::PasswordEntry;
     }
 
     fn render_high_score_entry(&mut self) {
@@ -1745,26 +1926,63 @@ mod tests {
     #[test]
     fn function_key_strip_has_12_keys_and_f11_f12_toggles() {
         let g = ReptonGame::new();
-        let btns = build_buttons(&g.strip_state(false, false, false, false));
+        let btns = build_buttons(&g.strip_state(false, false, PadStyle::None, false, false));
         assert_eq!(btns.len(), NUM_KEYS);
         assert_eq!(NUM_KEYS, 12);
         assert_eq!(btns[0].key_cap, "F1");
+        assert_eq!(btns[0].label2, "SPACE");
+        assert!(!btns[6].enabled, "Kill should be disabled on Status screen");
         assert_eq!(btns[8].key_cap, "F9");
         assert_eq!(btns[8].action, StripAction::ToggleController);
         assert!(!btns[8].enabled);
-        let btns_pad = build_buttons(&g.strip_state(true, true, true, true));
-        assert!(btns_pad[8].enabled);
-        assert!(btns_pad[8].active_on);
+        let btns_xbox = build_buttons(&g.strip_state(true, true, PadStyle::Xbox, true, true));
+        assert!(btns_xbox[8].enabled);
+        assert!(btns_xbox[8].active_on);
+        assert_eq!(btns_xbox[0].label2, "Btn A");
+        assert_eq!(btns_xbox[6].label2, "LB+RB");
+        let btns_ps = build_buttons(&g.strip_state(true, true, PadStyle::PlayStation, false, false));
+        assert_eq!(btns_ps[0].label2, "Btn \x01");
+        assert_eq!(btns_ps[6].label2, "L1+R1");
+        assert_eq!(btns[9].key_cap, "F10");
+        assert_eq!(btns[9].label1, "Full");
+        assert_eq!(btns[9].label2, "Cmd-F");
+        assert_eq!(btns[9].action, StripAction::ToggleFullscreen);
+        assert!(btns[9].enabled);
+        assert!(!btns[9].active_on);
+        assert!(btns_xbox[9].active_on);
+        assert_eq!(btns_xbox[9].label1, "Window");
+        assert_eq!(btns_xbox[9].label2, "Cmd-F");
         assert_eq!(btns[10].key_cap, "F11");
-        assert_eq!(btns[10].action, StripAction::ToggleFullscreen);
-        assert!(btns[10].enabled);
-        assert!(!btns[10].active_on);
-        assert!(btns_pad[10].active_on);
+        assert_eq!(btns[10].action, StripAction::Unused);
+        assert!(!btns[10].enabled);
         assert_eq!(btns[11].key_cap, "F12");
         assert_eq!(btns[11].action, StripAction::ToggleHiRes);
         assert!(btns[11].enabled);
         assert!(!btns[11].active_on);
-        assert!(btns_pad[11].active_on);
+        assert!(btns_xbox[11].active_on);
+    }
+
+    #[test]
+    fn progress_tracks_completed_unlocked_and_roundtrips_high_scores() {
+        let mut p = ProgressData::default();
+        assert!(p.is_unlocked(0));
+        assert!(!p.is_completed(0));
+        assert_eq!(p.first_uncompleted_unlocked(), 0);
+
+        assert!(p.mark_completed(0));
+        assert!(p.is_completed(0));
+        assert!(p.is_unlocked(1));
+        assert_eq!(p.first_uncompleted_unlocked(), 1);
+
+        assert!(p.mark_unlocked(4));
+        assert_eq!(p.step_unlocked(1, 1), 4);
+        assert_eq!(p.step_unlocked(4, -1), 1);
+
+        p.high_scores[0] = (12345, "Repton Ace".to_string());
+        let saved = p.serialize();
+        let loaded = ProgressData::parse(&saved);
+        assert_eq!(loaded, p);
+        assert_eq!(loaded.high_scores[0], (12345, "Repton Ace".to_string()));
     }
 
     #[test]
@@ -1772,7 +1990,12 @@ mod tests {
         let g = ReptonGame::new();
         let mut fb = vec![0u32; WIN_W * WIN_H];
         g.screen.present(&mut fb);
-        render_strip(&mut fb, &g.strip_state(true, true, false, false), None, None);
+        render_strip(
+            &mut fb,
+            &g.strip_state(true, true, PadStyle::PlayStation, false, false),
+            None,
+            None,
+        );
         let game_lit = fb[..WIN_W * crate::video::GAME_H]
             .iter()
             .filter(|&&p| p != 0)

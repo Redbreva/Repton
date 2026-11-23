@@ -16,12 +16,15 @@ mod mac_objc;
 #[cfg(target_os = "macos")]
 mod mac_window;
 mod pad;
+mod progress;
 mod soundscape;
 mod video;
 
 use std::time::{Duration, Instant};
 
-use minifb::{Key, KeyRepeat, MouseButton, MouseMode, ScaleMode, Window, WindowOptions};
+#[cfg(not(target_os = "macos"))]
+use minifb::MouseMode;
+use minifb::{Key, KeyRepeat, MouseButton, ScaleMode, Window, WindowOptions};
 
 use crate::audio::BbcAudio;
 use crate::game::{InputState, ReptonGame};
@@ -81,6 +84,8 @@ fn main() {
 
     let mut prev_mouse_down = false;
     let mut prev_fullscreen = false;
+    let mut prev_cmd_f = false;
+    let mut prev_cmd_v = false;
     let mut fs_fix_countdown: u8 = 0;
     let mut flash_btn: Option<(usize, u8)> = None;
     let mut next_tick = Instant::now() + frame_dt;
@@ -118,11 +123,71 @@ fn main() {
             }
         }
 
+        #[cfg(target_os = "macos")]
+        let cmd_down = mac_window::is_cmd_held()
+            || window.is_key_down(Key::LeftSuper)
+            || window.is_key_down(Key::RightSuper);
+        #[cfg(not(target_os = "macos"))]
+        let cmd_down =
+            window.is_key_down(Key::LeftSuper) || window.is_key_down(Key::RightSuper);
+
+        #[cfg(target_os = "macos")]
+        let cmd_f_now = mac_window::is_cmd_key_held(window.get_window_handle(), mac_window::K_VK_ANSI_F);
+        #[cfg(not(target_os = "macos"))]
+        let cmd_f_now = {
+            let ctrl_down =
+                window.is_key_down(Key::LeftCtrl) || window.is_key_down(Key::RightCtrl);
+            cmd_down && !ctrl_down && window.is_key_down(Key::F)
+        };
+        let cmd_f_pressed = cmd_f_now && !prev_cmd_f;
+        prev_cmd_f = cmd_f_now;
+
+        #[cfg(target_os = "macos")]
+        let cmd_v_now = mac_window::is_cmd_key_held(window.get_window_handle(), mac_window::K_VK_ANSI_V);
+        #[cfg(not(target_os = "macos"))]
+        let cmd_v_now = false;
+        let cmd_v_pressed = cmd_v_now && !prev_cmd_v;
+        prev_cmd_v = cmd_v_now;
+
+        if cmd_f_pressed {
+            dispatch_strip_action(
+                StripAction::ToggleFullscreen,
+                &window,
+                &mut game,
+                &mut pad,
+                &audio,
+                &mut hires_mode,
+            );
+            flash_btn = Some((9, 8));
+        }
+
         let pad_input = pad.poll(game.mode);
 
         if game.is_text_entry() {
-            handle_text_entry_keys(&window, &mut game, &audio);
-            if window.is_key_pressed(Key::F11, KeyRepeat::No) {
+            if cmd_v_pressed {
+                #[cfg(target_os = "macos")]
+                if let Some(clip) = mac_window::read_clipboard_string() {
+                    for ch in clip.trim().chars() {
+                        if ch != '\n' && ch != '\r' {
+                            game.push_text_char(ch);
+                        }
+                    }
+                }
+            } else if !cmd_down {
+                handle_text_entry_keys(&window, &mut game, &audio);
+            }
+            if game.mode == crate::game::GameMode::PasswordEntry {
+                let up = window.is_key_down(Key::Up)
+                    || pad_input.as_ref().is_some_and(|p| p.up);
+                let down = window.is_key_down(Key::Down)
+                    || pad_input.as_ref().is_some_and(|p| p.down);
+                let launch = pad_input.as_ref().is_some_and(|p| p.space_pressed);
+                let cancel = window.is_key_pressed(Key::Escape, KeyRepeat::No)
+                    || window.is_key_pressed(Key::F4, KeyRepeat::No)
+                    || pad_input.as_ref().is_some_and(|p| p.escape_pressed);
+                game.handle_password_nav(up, down, launch, cancel, &audio);
+            }
+            if window.is_key_pressed(Key::F10, KeyRepeat::No) {
                 dispatch_strip_action(
                     StripAction::ToggleFullscreen,
                     &window,
@@ -131,7 +196,7 @@ fn main() {
                     &audio,
                     &mut hires_mode,
                 );
-                flash_btn = Some((10, 8));
+                flash_btn = Some((9, 8));
             }
             if window.is_key_pressed(Key::F12, KeyRepeat::No) {
                 dispatch_strip_action(
@@ -168,8 +233,13 @@ fn main() {
             };
             game.tick_vsync(&input, &audio);
 
-            let strip_st =
-                game.strip_state(pad.connected, pad.use_controller, fullscreen, hires_mode);
+            let strip_st = game.strip_state(
+                pad.connected,
+                pad.use_controller,
+                pad.active_style(),
+                fullscreen,
+                hires_mode,
+            );
             let btns = build_buttons(&strip_st);
             for (idx, &k) in F_KEYS.iter().enumerate() {
                 if window.is_key_pressed(k, KeyRepeat::No) && btns[idx].enabled {
@@ -186,16 +256,33 @@ fn main() {
             }
         }
 
-        let (win_w, win_h) = window.get_size();
-        let hover = window
-            .get_mouse_pos(MouseMode::Discard)
-            .and_then(|(mx, my)| map_mouse_to_fb(mx, my, win_w as f32, win_h as f32))
-            .and_then(|(fx, fy)| button_at(fx, fy));
+        #[cfg(target_os = "macos")]
+        let fb_mouse = mac_window::mouse_in_content(window.get_window_handle())
+            .and_then(|(mx, my, cw, ch)| map_mouse_to_fb(mx, my, cw, ch));
+        #[cfg(not(target_os = "macos"))]
+        let fb_mouse = {
+            let (win_w, win_h) = window.get_size();
+            window
+                .get_mouse_pos(MouseMode::Discard)
+                .and_then(|(mx, my)| map_mouse_to_fb(mx, my, win_w as f32, win_h as f32))
+        };
+        let hover = fb_mouse.and_then(|(fx, fy)| button_at(fx, fy));
+        let hovered_pw_row =
+            fb_mouse.and_then(|(fx, fy)| game.password_row_at(fx, fy, hires_mode));
+        game.set_hovered_password_row(hovered_pw_row);
+
         let mouse_down = window.get_mouse_down(MouseButton::Left);
         if mouse_down && !prev_mouse_down {
-            if let Some(idx) = hover {
-                let strip_st =
-                    game.strip_state(pad.connected, pad.use_controller, fullscreen, hires_mode);
+            if let Some(lvl) = hovered_pw_row {
+                game.launch_level(lvl, &audio);
+            } else if let Some(idx) = hover {
+                let strip_st = game.strip_state(
+                    pad.connected,
+                    pad.use_controller,
+                    pad.active_style(),
+                    fullscreen,
+                    hires_mode,
+                );
                 let btns = build_buttons(&strip_st);
                 if btns[idx].enabled {
                     dispatch_strip_action(
@@ -219,7 +306,13 @@ fn main() {
             None
         };
 
-        let strip_st = game.strip_state(pad.connected, pad.use_controller, fullscreen, hires_mode);
+        let strip_st = game.strip_state(
+            pad.connected,
+            pad.use_controller,
+            pad.active_style(),
+            fullscreen,
+            hires_mode,
+        );
         let update_res = if hires_mode {
             if fb_hi.is_empty() {
                 fb_hi.resize(HIRES_W * HIRES_H, 0);
@@ -287,12 +380,88 @@ fn map_mouse_to_fb(mx: f32, my: f32, win_w: f32, win_h: f32) -> Option<(f32, f32
     }
 }
 
+/// Map `minifb::Key` to its macOS virtual keycode so we can verify actual hardware key state
+/// via CoreGraphics (`CGEventSourceKeyState`). Prevents ghost repeats or stuck keys whenever
+/// macOS AppKit swallows `keyUp:` after any `Cmd+<key>` shortcut (`Cmd+V`, `Cmd+Z`, `Cmd+F`, etc.).
+#[cfg(target_os = "macos")]
+fn key_to_macos_vk(key: Key) -> Option<u16> {
+    let vk = match key {
+        Key::A => 0x00,
+        Key::S => 0x01,
+        Key::D => 0x02,
+        Key::F => 0x03,
+        Key::H => 0x04,
+        Key::G => 0x05,
+        Key::Z => 0x06,
+        Key::X => 0x07,
+        Key::C => 0x08,
+        Key::V => 0x09,
+        Key::B => 0x0B,
+        Key::Q => 0x0C,
+        Key::W => 0x0D,
+        Key::E => 0x0E,
+        Key::R => 0x0F,
+        Key::Y => 0x10,
+        Key::T => 0x11,
+        Key::Key1 => 0x12,
+        Key::Key2 => 0x13,
+        Key::Key3 => 0x14,
+        Key::Key4 => 0x15,
+        Key::Key6 => 0x16,
+        Key::Key5 => 0x17,
+        Key::Key9 => 0x19,
+        Key::Key7 => 0x1A,
+        Key::Minus => 0x1B,
+        Key::Key8 => 0x1C,
+        Key::Key0 => 0x1D,
+        Key::O => 0x1F,
+        Key::U => 0x20,
+        Key::I => 0x22,
+        Key::P => 0x23,
+        Key::L => 0x25,
+        Key::J => 0x26,
+        Key::K => 0x28,
+        Key::Semicolon => 0x29,
+        Key::Comma => 0x2B,
+        Key::Slash => 0x2C,
+        Key::N => 0x2D,
+        Key::M => 0x2E,
+        Key::Period => 0x2F,
+        Key::Space => 0x31,
+        Key::Backspace => 0x33,
+        Key::Delete => 0x75,
+        Key::Left => 0x7B,
+        Key::Right => 0x7C,
+        Key::Down => 0x7D,
+        Key::Up => 0x7E,
+        _ => return None,
+    };
+    Some(vk)
+}
+
+#[inline]
+fn is_physically_held(key: Key) -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        if let Some(vk) = key_to_macos_vk(key) {
+            return mac_window::is_vk_held(vk);
+        }
+    }
+    let _ = key;
+    true
+}
+
+#[inline]
+fn key_down_real(window: &Window, key: Key) -> bool {
+    window.is_key_down(key) && is_physically_held(key)
+}
+
 fn read_game_input(window: &Window) -> InputState {
     InputState {
-        up: window.is_key_down(Key::Up) || window.is_key_down(Key::Semicolon),
-        down: window.is_key_down(Key::Down) || window.is_key_down(Key::Slash),
-        left: window.is_key_down(Key::Left) || window.is_key_down(Key::Z),
-        right: window.is_key_down(Key::Right) || window.is_key_down(Key::X),
+        up: key_down_real(window, Key::Up) || key_down_real(window, Key::Semicolon),
+        down: key_down_real(window, Key::Down) || key_down_real(window, Key::Slash),
+        left: key_down_real(window, Key::Left) || key_down_real(window, Key::Z),
+        right: key_down_real(window, Key::Right) || key_down_real(window, Key::X),
 
         space_pressed: window.is_key_pressed(Key::Space, KeyRepeat::No),
         return_pressed: window.is_key_pressed(Key::Enter, KeyRepeat::No),
@@ -312,8 +481,8 @@ fn handle_text_entry_keys(window: &Window, game: &mut ReptonGame, audio: &BbcAud
         game.submit_text(audio);
         return;
     }
-    if window.is_key_pressed(Key::Backspace, KeyRepeat::Yes)
-        || window.is_key_pressed(Key::Delete, KeyRepeat::Yes)
+    if (window.is_key_pressed(Key::Backspace, KeyRepeat::Yes) && is_physically_held(Key::Backspace))
+        || (window.is_key_pressed(Key::Delete, KeyRepeat::Yes) && is_physically_held(Key::Delete))
     {
         game.backspace_text();
         return;
@@ -322,6 +491,9 @@ fn handle_text_entry_keys(window: &Window, game: &mut ReptonGame, audio: &BbcAud
     let shift = window.is_key_down(Key::LeftShift) || window.is_key_down(Key::RightShift);
     let keys = window.get_keys_pressed(KeyRepeat::Yes);
     for k in keys {
+        if !is_physically_held(k) {
+            continue;
+        }
         if let Some(ch) = key_to_ascii(k, shift) {
             game.push_text_char(ch);
         }

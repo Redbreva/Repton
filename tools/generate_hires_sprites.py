@@ -149,13 +149,42 @@ def make_wall_tile(is_brick, edges, round_corner=None):
 def make_yellow_bricks():
     img = new_canvas()
     d = ImageDraw.Draw(img)
-    draw_brick_pattern(
-        d, 0, 0, SS, SS,
-        brick_col=(244, 202, 48, 255),
-        hi_col=(255, 240, 140, 255),
-        sh_col=(188, 134, 20, 255),
-        mortar=(158, 32, 26, 255),
-    )
+    mortar = (196, 178, 148, 255)
+    brick_col = (202, 154, 58, 255)   # Toned-down warm golden ochre / sandstone
+    hi_col = (238, 204, 114, 255)     # Crisp warm top/left bevel highlight
+    sh_col = (132, 88, 24, 255)       # Deeper amber-brown bottom/right bevel shadow
+    d.rectangle([0, 0, SS, SS], fill=mortar)
+    rows = 8
+    cols = 4
+    rh = SS / rows
+    bw = SS / cols
+    for r in range(rows):
+        ry0 = int(round(r * rh))
+        ry1 = int(round((r + 1) * rh))
+        offset = int(round(bw * 0.5)) if (r % 2 == 1) else 0
+        for c in range(-1, cols + 1):
+            bx0 = int(round(c * bw + offset))
+            bx1 = int(round(bx0 + bw))
+            ix0 = bx0 + 2
+            ix1 = bx1 - 2
+            iy0 = ry0 + 2
+            iy1 = ry1 - 2
+            if ix1 > ix0 + 3 and iy1 > iy0 + 3:
+                # Subtle natural per-brick tonal variation
+                delta = ((r * 7 + c * 13) % 5 - 2) * 5
+                bc = (
+                    max(0, min(255, brick_col[0] + delta)),
+                    max(0, min(255, brick_col[1] + delta)),
+                    max(0, min(255, brick_col[2] + delta // 2)),
+                    255,
+                )
+                d.rectangle([ix0, iy0, ix1, iy1], fill=bc, outline=INK, width=2)
+                # Top + left highlight bevel
+                d.line([ix0 + 3, iy0 + 3, ix1 - 3, iy0 + 3], fill=hi_col, width=3)
+                d.line([ix0 + 3, iy0 + 3, ix0 + 3, iy1 - 4], fill=hi_col, width=2)
+                # Bottom + right shadow bevel
+                d.line([ix0 + 3, iy1 - 3, ix1 - 3, iy1 - 3], fill=sh_col, width=3)
+                d.line([ix1 - 3, iy0 + 4, ix1 - 3, iy1 - 3], fill=sh_col, width=2)
     return img
 
 

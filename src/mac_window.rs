@@ -9,15 +9,27 @@
 use std::ffi::c_void;
 
 use crate::mac_objc::{
-    class, msg0, msg1_rect_void, msg1_size_void, msg1_u64_void, msg1_void, msg_at, msg_rect,
-    msg_u64, msg_usize, sel, with_autorelease_pool, NSSize,
+    class, msg0, msg1, msg1_rect_void, msg1_size_void, msg1_u64_void, msg1_void, msg_at, msg_bool,
+    msg_convert_point, msg_point, msg_rect, msg_u64, msg_usize, nsstring_from_cstr,
+    nsstring_to_string, sel, with_autorelease_pool, NSSize,
 };
 
 const NS_WINDOW_STYLE_MASK_FULL_SCREEN: u64 = 1 << 14;
 const NS_WINDOW_COLLECTION_BEHAVIOR_FULL_SCREEN_PRIMARY: u64 = 1 << 7;
+const K_CG_EVENT_SOURCE_STATE_COMBINED_SESSION_STATE: i32 = 0;
+pub const K_VK_ANSI_F: u16 = 0x03;
+pub const K_VK_ANSI_V: u16 = 0x09;
+const K_CG_EVENT_FLAG_MASK_COMMAND: u64 = 0x0010_0000;
+const K_CG_EVENT_FLAG_MASK_CONTROL: u64 = 0x0004_0000;
 
 #[link(name = "AppKit", kind = "framework")]
 extern "C" {}
+
+#[link(name = "CoreGraphics", kind = "framework")]
+extern "C" {
+    fn CGEventSourceKeyState(state_id: i32, key: u16) -> bool;
+    fn CGEventSourceFlagsState(state_id: i32) -> u64;
+}
 
 /// Lock the window's content aspect ratio during interactive resize dragging,
 /// set a sensible minimum size, enable native macOS Full Screen, and set a black background.
@@ -117,4 +129,84 @@ pub fn is_fullscreen(ns_window: *mut c_void) -> bool {
         return false;
     }
     unsafe { (msg_u64(ns_window, sel(c"styleMask")) & NS_WINDOW_STYLE_MASK_FULL_SCREEN) != 0 }
+}
+
+/// Returns `true` if `Cmd+<vk>` (without `Ctrl`) is physically held while this window is active.
+/// Queries CoreGraphics hardware key state directly so macOS's missing `keyUp` on `Cmd+key`
+/// never gets keys stuck in `minifb`.
+pub fn is_cmd_key_held(ns_window: *mut c_void, vk: u16) -> bool {
+    if ns_window.is_null() {
+        return false;
+    }
+    unsafe {
+        if !msg_bool(ns_window, sel(c"isKeyWindow")) {
+            return false;
+        }
+        let flags = CGEventSourceFlagsState(K_CG_EVENT_SOURCE_STATE_COMBINED_SESSION_STATE);
+        let cmd = (flags & K_CG_EVENT_FLAG_MASK_COMMAND) != 0;
+        let ctrl = (flags & K_CG_EVENT_FLAG_MASK_CONTROL) != 0;
+        cmd && !ctrl && CGEventSourceKeyState(K_CG_EVENT_SOURCE_STATE_COMBINED_SESSION_STATE, vk)
+    }
+}
+
+/// Returns `true` if the Command modifier is currently physically held.
+pub fn is_cmd_held() -> bool {
+    unsafe {
+        (CGEventSourceFlagsState(K_CG_EVENT_SOURCE_STATE_COMBINED_SESSION_STATE)
+            & K_CG_EVENT_FLAG_MASK_COMMAND)
+            != 0
+    }
+}
+
+/// Returns `true` if the given macOS virtual keycode is currently physically held.
+pub fn is_vk_held(vk: u16) -> bool {
+    unsafe { CGEventSourceKeyState(K_CG_EVENT_SOURCE_STATE_COMBINED_SESSION_STATE, vk) }
+}
+
+/// Read plain UTF-8 text from the macOS system clipboard (`NSPasteboard`).
+pub fn read_clipboard_string() -> Option<String> {
+    with_autorelease_pool(|| unsafe {
+        let pb = msg0(class(c"NSPasteboard"), sel(c"generalPasteboard"));
+        if pb.is_null() {
+            return None;
+        }
+        let ptype = nsstring_from_cstr(c"public.utf8-plain-text");
+        let ns_str = msg1(pb, sel(c"stringForType:"), ptype);
+        nsstring_to_string(ns_str)
+    })
+}
+
+/// Returns `(mouse_x, mouse_y, content_w, content_h)` in top-left-origin logical points
+/// directly from Cocoa's `contentView`, avoiding `minifb`'s Retina `drawableSize` / titlebar
+/// mismatch in resized and Full Screen windows. Returns `None` if the cursor is outside.
+pub fn mouse_in_content(ns_window: *mut c_void) -> Option<(f32, f32, f32, f32)> {
+    if ns_window.is_null() {
+        return None;
+    }
+    with_autorelease_pool(|| unsafe {
+        let content_view = msg0(ns_window, sel(c"contentView"));
+        if content_view.is_null() {
+            return None;
+        }
+        let bounds = msg_rect(content_view, sel(c"bounds"));
+        let cw = bounds.size.width as f32;
+        let ch = bounds.size.height as f32;
+        if cw <= 0.0 || ch <= 0.0 {
+            return None;
+        }
+        let win_pt = msg_point(ns_window, sel(c"mouseLocationOutsideOfEventStream"));
+        let view_pt = msg_convert_point(
+            content_view,
+            sel(c"convertPoint:fromView:"),
+            win_pt,
+            std::ptr::null_mut(),
+        );
+        let mx = view_pt.x as f32;
+        let my = ch - view_pt.y as f32;
+        if mx >= 0.0 && mx < cw && my >= 0.0 && my < ch {
+            Some((mx, my, cw, ch))
+        } else {
+            None
+        }
+    })
 }

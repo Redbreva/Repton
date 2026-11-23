@@ -126,6 +126,16 @@ impl BbcScreen {
         }
     }
 
+    /// Draw a crisp MODE 5 right-pointing Play triangle (`▶`) at cell `(x, y)` with `colour_mask`.
+    pub fn draw_play_arrow(&mut self, x: usize, y: usize, colour_mask: u8) {
+        // 4 pixels wide × 8 scanlines tall triangle (bits 3..0 = pixels 0..3; duplicated in high/low nibbles)
+        const ROWS: [u8; 8] = [0x88, 0xCC, 0xEE, 0xFF, 0xFF, 0xEE, 0xCC, 0x88];
+        let dst = self.cell_offset(x, y);
+        for (i, &b) in ROWS.iter().enumerate() {
+            self.vram[(dst + i) & 0x1FFF] = b & colour_mask;
+        }
+    }
+
     /// Draw a bright MODE 5 player position marker (cyan/yellow diamond) at cell `(x, y)`.
     pub fn draw_minimap_marker(&mut self, x: usize, y: usize, bright: bool) {
         // MODE 5 pixel encoding: high nibble = bit 1, low nibble = bit 0 of 4 pixels per byte.

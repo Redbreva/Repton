@@ -274,37 +274,130 @@ impl Default for HiResRenderer {
 impl HiResRenderer {
     pub fn new() -> Self {
         let raw_objs: [(&str, &[u8]); 31] = [
-            ("assets/sprites/wall_brick_tl.png", include_bytes!("../assets/sprites/wall_brick_tl.png")),
-            ("assets/sprites/wall_brick_tr.png", include_bytes!("../assets/sprites/wall_brick_tr.png")),
-            ("assets/sprites/wall_brick_bl.png", include_bytes!("../assets/sprites/wall_brick_bl.png")),
-            ("assets/sprites/wall_brick_br.png", include_bytes!("../assets/sprites/wall_brick_br.png")),
-            ("assets/sprites/wall_brick_l.png", include_bytes!("../assets/sprites/wall_brick_l.png")),
-            ("assets/sprites/wall_brick_r.png", include_bytes!("../assets/sprites/wall_brick_r.png")),
-            ("assets/sprites/wall_brick_t.png", include_bytes!("../assets/sprites/wall_brick_t.png")),
-            ("assets/sprites/wall_brick_b.png", include_bytes!("../assets/sprites/wall_brick_b.png")),
-            ("assets/sprites/wall_brick_center.png", include_bytes!("../assets/sprites/wall_brick_center.png")),
-            ("assets/sprites/wall_solid_tl.png", include_bytes!("../assets/sprites/wall_solid_tl.png")),
-            ("assets/sprites/wall_solid_tr.png", include_bytes!("../assets/sprites/wall_solid_tr.png")),
-            ("assets/sprites/wall_solid_bl.png", include_bytes!("../assets/sprites/wall_solid_bl.png")),
-            ("assets/sprites/wall_solid_br.png", include_bytes!("../assets/sprites/wall_solid_br.png")),
-            ("assets/sprites/wall_solid_l.png", include_bytes!("../assets/sprites/wall_solid_l.png")),
-            ("assets/sprites/wall_solid_r.png", include_bytes!("../assets/sprites/wall_solid_r.png")),
-            ("assets/sprites/wall_solid_t.png", include_bytes!("../assets/sprites/wall_solid_t.png")),
-            ("assets/sprites/wall_solid_b.png", include_bytes!("../assets/sprites/wall_solid_b.png")),
-            ("assets/sprites/wall_solid_center.png", include_bytes!("../assets/sprites/wall_solid_center.png")),
-            ("assets/sprites/wall_yellow_bricks.png", include_bytes!("../assets/sprites/wall_yellow_bricks.png")),
-            ("assets/sprites/wall_four_circles.png", include_bytes!("../assets/sprites/wall_four_circles.png")),
-            ("assets/sprites/wall_two_ovals_v.png", include_bytes!("../assets/sprites/wall_two_ovals_v.png")),
-            ("assets/sprites/wall_two_ovals_h.png", include_bytes!("../assets/sprites/wall_two_ovals_h.png")),
-            ("assets/sprites/wall_brick_block.png", include_bytes!("../assets/sprites/wall_brick_block.png")),
-            ("assets/sprites/safe.png", include_bytes!("../assets/sprites/safe.png")),
-            ("assets/sprites/earth_1.png", include_bytes!("../assets/sprites/earth_1.png")),
-            ("assets/sprites/earth_2.png", include_bytes!("../assets/sprites/earth_2.png")),
-            ("assets/sprites/earth_mesh.png", include_bytes!("../assets/sprites/earth_mesh.png")),
-            ("assets/sprites/key.png", include_bytes!("../assets/sprites/key.png")),
-            ("assets/sprites/egg.png", include_bytes!("../assets/sprites/egg.png")),
-            ("assets/sprites/rock.png", include_bytes!("../assets/sprites/rock.png")),
-            ("assets/sprites/diamond.png", include_bytes!("../assets/sprites/diamond.png")),
+            (
+                "assets/sprites/wall_brick_tl.png",
+                include_bytes!("../assets/sprites/wall_brick_tl.png"),
+            ),
+            (
+                "assets/sprites/wall_brick_tr.png",
+                include_bytes!("../assets/sprites/wall_brick_tr.png"),
+            ),
+            (
+                "assets/sprites/wall_brick_bl.png",
+                include_bytes!("../assets/sprites/wall_brick_bl.png"),
+            ),
+            (
+                "assets/sprites/wall_brick_br.png",
+                include_bytes!("../assets/sprites/wall_brick_br.png"),
+            ),
+            (
+                "assets/sprites/wall_brick_l.png",
+                include_bytes!("../assets/sprites/wall_brick_l.png"),
+            ),
+            (
+                "assets/sprites/wall_brick_r.png",
+                include_bytes!("../assets/sprites/wall_brick_r.png"),
+            ),
+            (
+                "assets/sprites/wall_brick_t.png",
+                include_bytes!("../assets/sprites/wall_brick_t.png"),
+            ),
+            (
+                "assets/sprites/wall_brick_b.png",
+                include_bytes!("../assets/sprites/wall_brick_b.png"),
+            ),
+            (
+                "assets/sprites/wall_brick_center.png",
+                include_bytes!("../assets/sprites/wall_brick_center.png"),
+            ),
+            (
+                "assets/sprites/wall_solid_tl.png",
+                include_bytes!("../assets/sprites/wall_solid_tl.png"),
+            ),
+            (
+                "assets/sprites/wall_solid_tr.png",
+                include_bytes!("../assets/sprites/wall_solid_tr.png"),
+            ),
+            (
+                "assets/sprites/wall_solid_bl.png",
+                include_bytes!("../assets/sprites/wall_solid_bl.png"),
+            ),
+            (
+                "assets/sprites/wall_solid_br.png",
+                include_bytes!("../assets/sprites/wall_solid_br.png"),
+            ),
+            (
+                "assets/sprites/wall_solid_l.png",
+                include_bytes!("../assets/sprites/wall_solid_l.png"),
+            ),
+            (
+                "assets/sprites/wall_solid_r.png",
+                include_bytes!("../assets/sprites/wall_solid_r.png"),
+            ),
+            (
+                "assets/sprites/wall_solid_t.png",
+                include_bytes!("../assets/sprites/wall_solid_t.png"),
+            ),
+            (
+                "assets/sprites/wall_solid_b.png",
+                include_bytes!("../assets/sprites/wall_solid_b.png"),
+            ),
+            (
+                "assets/sprites/wall_solid_center.png",
+                include_bytes!("../assets/sprites/wall_solid_center.png"),
+            ),
+            (
+                "assets/sprites/wall_yellow_bricks.png",
+                include_bytes!("../assets/sprites/wall_yellow_bricks.png"),
+            ),
+            (
+                "assets/sprites/wall_four_circles.png",
+                include_bytes!("../assets/sprites/wall_four_circles.png"),
+            ),
+            (
+                "assets/sprites/wall_two_ovals_v.png",
+                include_bytes!("../assets/sprites/wall_two_ovals_v.png"),
+            ),
+            (
+                "assets/sprites/wall_two_ovals_h.png",
+                include_bytes!("../assets/sprites/wall_two_ovals_h.png"),
+            ),
+            (
+                "assets/sprites/wall_brick_block.png",
+                include_bytes!("../assets/sprites/wall_brick_block.png"),
+            ),
+            (
+                "assets/sprites/safe.png",
+                include_bytes!("../assets/sprites/safe.png"),
+            ),
+            (
+                "assets/sprites/earth_1.png",
+                include_bytes!("../assets/sprites/earth_1.png"),
+            ),
+            (
+                "assets/sprites/earth_2.png",
+                include_bytes!("../assets/sprites/earth_2.png"),
+            ),
+            (
+                "assets/sprites/earth_mesh.png",
+                include_bytes!("../assets/sprites/earth_mesh.png"),
+            ),
+            (
+                "assets/sprites/key.png",
+                include_bytes!("../assets/sprites/key.png"),
+            ),
+            (
+                "assets/sprites/egg.png",
+                include_bytes!("../assets/sprites/egg.png"),
+            ),
+            (
+                "assets/sprites/rock.png",
+                include_bytes!("../assets/sprites/rock.png"),
+            ),
+            (
+                "assets/sprites/diamond.png",
+                include_bytes!("../assets/sprites/diamond.png"),
+            ),
         ];
 
         // Decode each object PNG once and reuse for both playfield (192px) and mini-map (48px)
@@ -339,22 +432,70 @@ impl HiResRenderer {
         ];
 
         let raw_repton: [(&str, &[u8]); 16] = [
-            ("assets/sprites/repton_climb_left.png", include_bytes!("../assets/sprites/repton_climb_left.png")),
-            ("assets/sprites/repton_climb_right.png", include_bytes!("../assets/sprites/repton_climb_right.png")),
-            ("assets/sprites/repton_walk_right_1.png", include_bytes!("../assets/sprites/repton_walk_right_1.png")),
-            ("assets/sprites/repton_walk_right_2.png", include_bytes!("../assets/sprites/repton_walk_right_2.png")),
-            ("assets/sprites/repton_walk_right_3.png", include_bytes!("../assets/sprites/repton_walk_right_3.png")),
-            ("assets/sprites/repton_walk_right_4.png", include_bytes!("../assets/sprites/repton_walk_right_4.png")),
-            ("assets/sprites/repton_walk_left_1.png", include_bytes!("../assets/sprites/repton_walk_left_1.png")),
-            ("assets/sprites/repton_walk_left_2.png", include_bytes!("../assets/sprites/repton_walk_left_2.png")),
-            ("assets/sprites/repton_walk_left_3.png", include_bytes!("../assets/sprites/repton_walk_left_3.png")),
-            ("assets/sprites/repton_walk_left_4.png", include_bytes!("../assets/sprites/repton_walk_left_4.png")),
-            ("assets/sprites/repton_stand.png", include_bytes!("../assets/sprites/repton_stand.png")),
-            ("assets/sprites/repton_stand_look_right.png", include_bytes!("../assets/sprites/repton_stand_look_right.png")),
-            ("assets/sprites/repton_stand_look_left.png", include_bytes!("../assets/sprites/repton_stand_look_left.png")),
-            ("assets/sprites/explosion_big.png", include_bytes!("../assets/sprites/explosion_big.png")),
-            ("assets/sprites/explosion_medium.png", include_bytes!("../assets/sprites/explosion_medium.png")),
-            ("assets/sprites/explosion_small.png", include_bytes!("../assets/sprites/explosion_small.png")),
+            (
+                "assets/sprites/repton_climb_left.png",
+                include_bytes!("../assets/sprites/repton_climb_left.png"),
+            ),
+            (
+                "assets/sprites/repton_climb_right.png",
+                include_bytes!("../assets/sprites/repton_climb_right.png"),
+            ),
+            (
+                "assets/sprites/repton_walk_right_1.png",
+                include_bytes!("../assets/sprites/repton_walk_right_1.png"),
+            ),
+            (
+                "assets/sprites/repton_walk_right_2.png",
+                include_bytes!("../assets/sprites/repton_walk_right_2.png"),
+            ),
+            (
+                "assets/sprites/repton_walk_right_3.png",
+                include_bytes!("../assets/sprites/repton_walk_right_3.png"),
+            ),
+            (
+                "assets/sprites/repton_walk_right_4.png",
+                include_bytes!("../assets/sprites/repton_walk_right_4.png"),
+            ),
+            (
+                "assets/sprites/repton_walk_left_1.png",
+                include_bytes!("../assets/sprites/repton_walk_left_1.png"),
+            ),
+            (
+                "assets/sprites/repton_walk_left_2.png",
+                include_bytes!("../assets/sprites/repton_walk_left_2.png"),
+            ),
+            (
+                "assets/sprites/repton_walk_left_3.png",
+                include_bytes!("../assets/sprites/repton_walk_left_3.png"),
+            ),
+            (
+                "assets/sprites/repton_walk_left_4.png",
+                include_bytes!("../assets/sprites/repton_walk_left_4.png"),
+            ),
+            (
+                "assets/sprites/repton_stand.png",
+                include_bytes!("../assets/sprites/repton_stand.png"),
+            ),
+            (
+                "assets/sprites/repton_stand_look_right.png",
+                include_bytes!("../assets/sprites/repton_stand_look_right.png"),
+            ),
+            (
+                "assets/sprites/repton_stand_look_left.png",
+                include_bytes!("../assets/sprites/repton_stand_look_left.png"),
+            ),
+            (
+                "assets/sprites/explosion_big.png",
+                include_bytes!("../assets/sprites/explosion_big.png"),
+            ),
+            (
+                "assets/sprites/explosion_medium.png",
+                include_bytes!("../assets/sprites/explosion_medium.png"),
+            ),
+            (
+                "assets/sprites/explosion_small.png",
+                include_bytes!("../assets/sprites/explosion_small.png"),
+            ),
         ];
         let mut minimap_repton: Option<Sprite> = None;
         let repton_poses: Vec<Sprite> = raw_repton
@@ -462,10 +603,7 @@ impl HiResRenderer {
                 }
             }
             GameMode::MiniMap => self.render_minimap(game, fb),
-            GameMode::PasswordEntry => self.render_password(game, fb, None),
-            GameMode::PasswordFeedback { matched, .. } => {
-                self.render_password(game, fb, Some(matched))
-            }
+            GameMode::PasswordEntry => self.render_password(game, fb),
             GameMode::HighScoreEntry => self.render_high_score_entry(game, fb),
             GameMode::HighScoreTable => self.render_high_score_table(game, fb),
             GameMode::Completed => self.render_completed(game, fb),
@@ -474,7 +612,14 @@ impl HiResRenderer {
 
     /// Draw native macOS CoreText text using logical `960 × 768` coordinates,
     /// rasterized natively at 2× Retina resolution (`1920 × 1536`).
-    fn draw_text_2x(&mut self, fb: &mut [u32], x: isize, y: isize, text: &str, mut style: TextStyle) {
+    fn draw_text_2x(
+        &mut self,
+        fb: &mut [u32],
+        x: isize,
+        y: isize,
+        text: &str,
+        mut style: TextStyle,
+    ) {
         style.size *= HIRES_SCALE as f32;
         self.font.draw_text(
             fb,
@@ -597,8 +742,18 @@ impl HiResRenderer {
         self.fill_backdrop_gradient(fb, [18, 28, 52], [10, 14, 26]);
 
         let brick = self.object_sprite(0, 0x16);
-        let left_clip = ClipRect { x0: 0, y0: 0, x1: 52 * s, y1: hh };
-        let right_clip = ClipRect { x0: hw - 52 * s, y0: 0, x1: hw, y1: hh };
+        let left_clip = ClipRect {
+            x0: 0,
+            y0: 0,
+            x1: 52 * s,
+            y1: hh,
+        };
+        let right_clip = ClipRect {
+            x0: hw - 52 * s,
+            y0: 0,
+            x1: hw,
+            y1: hh,
+        };
         for row in 0..8usize {
             let y = (row * OBJ_PX) as isize;
             brick.blit_clipped(fb, -44 * s, y, left_clip);
@@ -607,16 +762,25 @@ impl HiResRenderer {
 
         self.logo_banner.blit_clipped(fb, 96 * s, 14 * s, FULL_CLIP);
         self.repton_poses[10].blit_clipped(fb, 108 * s, 280 * s, FULL_CLIP);
-        self.object_sprite(0, 0x1E).blit_clipped(fb, 108 * s, 410 * s, FULL_CLIP);
-        self.object_sprite(0, 0x1D).blit_clipped(fb, 756 * s, 280 * s, FULL_CLIP);
-        self.monster_left.blit_clipped(fb, 756 * s, 410 * s, FULL_CLIP);
+        self.object_sprite(0, 0x1E)
+            .blit_clipped(fb, 108 * s, 410 * s, FULL_CLIP);
+        self.object_sprite(0, 0x1D)
+            .blit_clipped(fb, 756 * s, 280 * s, FULL_CLIP);
+        self.monster_left
+            .blit_clipped(fb, 756 * s, 410 * s, FULL_CLIP);
 
         self.draw_text_2x(
             fb,
             WIN_W as isize / 2,
             216,
             "By Superior Software",
-            TextStyle { size: 24.0, bold: true, rgb: 0x00FF_E252, align: TextAlign::Center, shadow: true },
+            TextStyle {
+                size: 24.0,
+                bold: true,
+                rgb: 0x00FF_E252,
+                align: TextAlign::Center,
+                shadow: true,
+            },
         );
 
         Self::fill_rect(fb, 232, 254, 496, 338, 0x0016_2036);
@@ -635,14 +799,40 @@ impl HiResRenderer {
             ("Lives", format!("{}", (game.lives + 1).max(0)), ""),
             ("Diamonds", diamonds_str, ""),
             ("Screen", format!("{}", screen_letter), "(M - Map)"),
-            ("Sound", if game.sound_on { "On" } else { "Off" }.to_string(), "(S / Q)"),
-            ("Music", if game.music_on { "On" } else { "Off" }.to_string(), "(D / W)"),
+            (
+                "Sound",
+                if game.sound_on { "On" } else { "Off" }.to_string(),
+                "(S / Q)",
+            ),
+            (
+                "Music",
+                if game.music_on { "On" } else { "Off" }.to_string(),
+                "(D / W)",
+            ),
             ("Password", PASSWORDS[game.level % 12].to_string(), ""),
         ];
 
-        let label_st = TextStyle { size: 21.0, bold: false, rgb: 0x008A_E898, align: TextAlign::Right, shadow: true };
-        let val_st = TextStyle { size: 21.0, bold: true, rgb: 0x00FF_F4D0, align: TextAlign::Left, shadow: true };
-        let hint_st = TextStyle { size: 16.0, bold: false, rgb: 0x0094_A6C8, align: TextAlign::Right, shadow: false };
+        let label_st = TextStyle {
+            size: 21.0,
+            bold: false,
+            rgb: 0x008A_E898,
+            align: TextAlign::Right,
+            shadow: true,
+        };
+        let val_st = TextStyle {
+            size: 21.0,
+            bold: true,
+            rgb: 0x00FF_F4D0,
+            align: TextAlign::Left,
+            shadow: true,
+        };
+        let hint_st = TextStyle {
+            size: 16.0,
+            bold: false,
+            rgb: 0x0094_A6C8,
+            align: TextAlign::Right,
+            shadow: false,
+        };
 
         for (i, (label, val, hint)) in rows.iter().enumerate() {
             let y = 266 + (i as isize) * 35;
@@ -670,7 +860,13 @@ impl HiResRenderer {
                 WIN_W as isize / 2,
                 610 + (i as isize) * 34,
                 text,
-                TextStyle { size: 21.0, bold: i == 2, rgb: *col, align: TextAlign::Center, shadow: true },
+                TextStyle {
+                    size: 21.0,
+                    bold: i == 2,
+                    rgb: *col,
+                    align: TextAlign::Center,
+                    shadow: true,
+                },
             );
         }
     }
@@ -711,9 +907,23 @@ impl HiResRenderer {
         Self::fill_rect(fb, lx, ly, 24, 24, bg_col);
         self.minimap_repton.blit_clipped(fb, mx, my, clip);
         let ring_col = if blink { 0x00FF_E848 } else { 0x0052_F0FF };
-        Self::stroke_rect(fb, lx.saturating_sub(2), ly.saturating_sub(2), 28, 28, ring_col);
+        Self::stroke_rect(
+            fb,
+            lx.saturating_sub(2),
+            ly.saturating_sub(2),
+            28,
+            28,
+            ring_col,
+        );
         if blink {
-            Self::stroke_rect(fb, lx.saturating_sub(4), ly.saturating_sub(4), 32, 32, 0x00FF_FFFF);
+            Self::stroke_rect(
+                fb,
+                lx.saturating_sub(4),
+                ly.saturating_sub(4),
+                32,
+                32,
+                0x00FF_FFFF,
+            );
         }
 
         let title = format!("MAP {}", (b'A' + game.level as u8) as char);
@@ -722,56 +932,254 @@ impl HiResRenderer {
             48,
             340,
             &title,
-            TextStyle { size: 18.0, bold: true, rgb: 0x00FF_E252, align: TextAlign::Center, shadow: true },
+            TextStyle {
+                size: 18.0,
+                bold: true,
+                rgb: 0x00FF_E252,
+                align: TextAlign::Center,
+                shadow: true,
+            },
         );
         self.draw_text_2x(
             fb,
             WIN_W as isize - 48,
             340,
             "SPACE",
-            TextStyle { size: 16.0, bold: true, rgb: 0x00A8_C2E8, align: TextAlign::Center, shadow: true },
+            TextStyle {
+                size: 16.0,
+                bold: true,
+                rgb: 0x00A8_C2E8,
+                align: TextAlign::Center,
+                shadow: true,
+            },
         );
     }
 
-    fn render_password(&mut self, game: &ReptonGame, fb: &mut [u32], feedback: Option<bool>) {
-        let s = HIRES_SCALE as isize;
+    /// Draw a crisp filled right-pointing Play triangle icon inside logical `(x0, y0, w, h)`.
+    fn draw_play_triangle(fb: &mut [u32], x0: usize, y0: usize, w: usize, h: usize, col: u32) {
+        let px0 = x0 * HIRES_SCALE;
+        let py0 = y0 * HIRES_SCALE;
+        let pw = w * HIRES_SCALE;
+        let ph = h * HIRES_SCALE;
+        let mid = ph as f32 * 0.5;
+        for dy in 0..ph {
+            let y = py0 + dy;
+            if y >= HIRES_GAME_H {
+                break;
+            }
+            let dist = ((dy as f32 + 0.5) - mid).abs();
+            let frac = (1.0 - dist / mid.max(1.0)).clamp(0.0, 1.0);
+            let span = (frac * pw as f32).round() as usize;
+            if span > 0 {
+                let rx1 = (px0 + span).min(HIRES_W);
+                fb[y * HIRES_W + px0..y * HIRES_W + rx1].fill(col);
+            }
+        }
+    }
+
+    fn render_password(&mut self, game: &ReptonGame, fb: &mut [u32]) {
         self.fill_backdrop_gradient(fb, [18, 28, 52], [10, 14, 26]);
-        self.logo_banner.blit_clipped(fb, 96 * s, 28 * s, FULL_CLIP);
 
         self.draw_text_2x(
             fb,
             WIN_W as isize / 2,
-            280,
-            "Enter password:",
-            TextStyle { size: 28.0, bold: true, rgb: 0x00FF_E252, align: TextAlign::Center, shadow: true },
+            24,
+            "Passwords & Level Select",
+            TextStyle {
+                size: 28.0,
+                bold: true,
+                rgb: 0x00FF_E252,
+                align: TextAlign::Center,
+                shadow: true,
+            },
         );
 
-        Self::fill_rect(fb, 240, 340, 480, 62, 0x0010_182A);
-        Self::stroke_rect(fb, 240, 340, 480, 62, 0x006A_8EC8);
+        // Manual password input bar at top
+        Self::fill_rect(fb, 104, 76, 752, 54, 0x0010_182A);
+        let box_border = if game.password_error {
+            0x00FF_6054
+        } else {
+            0x005A_7EB8
+        };
+        Self::stroke_rect(fb, 104, 76, 752, 54, box_border);
 
+        self.draw_text_2x(
+            fb,
+            124,
+            90,
+            "Enter password:",
+            TextStyle {
+                size: 19.0,
+                bold: false,
+                rgb: 0x0094_A8CC,
+                align: TextAlign::Left,
+                shadow: false,
+            },
+        );
         let display = format!("{}_", game.text_buf);
         self.draw_text_2x(
             fb,
-            WIN_W as isize / 2,
-            354,
+            306,
+            88,
             &display,
-            TextStyle { size: 28.0, bold: true, rgb: 0x00FF_FFFF, align: TextAlign::Center, shadow: true },
+            TextStyle {
+                size: 22.0,
+                bold: true,
+                rgb: 0x00FF_FFFF,
+                align: TextAlign::Left,
+                shadow: true,
+            },
+        );
+        if game.password_error {
+            self.draw_text_2x(
+                fb,
+                840,
+                92,
+                "Not recognised",
+                TextStyle {
+                    size: 16.0,
+                    bold: true,
+                    rgb: 0x00FF_6858,
+                    align: TextAlign::Right,
+                    shadow: false,
+                },
+            );
+        }
+
+        // 12-row Levels & Discovered Passwords card with clickable Play (▶) icon per unlocked row
+        Self::fill_rect(fb, 96, 152, 768, 548, 0x0016_2036);
+        Self::stroke_rect(fb, 96, 152, 768, 548, 0x0046_5A82);
+
+        self.draw_text_2x(
+            fb,
+            124,
+            168,
+            "Discovered Passwords — click a Play button to jump straight to that screen:",
+            TextStyle {
+                size: 16.0,
+                bold: false,
+                rgb: 0x00A8_BCE0,
+                align: TextAlign::Left,
+                shadow: false,
+            },
         );
 
-        if let Some(matched) = feedback {
-            let (msg, col) = if matched {
-                (format!("Screen {}", (b'A' + game.level as u8) as char), 0x0082_F098)
+        let next_lvl = game.progress.first_uncompleted_unlocked();
+        for (lvl, &password) in PASSWORDS.iter().enumerate() {
+            let row_y = 226 + lvl * 39;
+            let unlocked = game.progress.is_unlocked(lvl);
+            let completed = game.progress.is_completed(lvl);
+            let hovered = game.hovered_password_row == Some(lvl);
+            let selected = lvl == game.selected_level;
+
+            if hovered && unlocked {
+                Self::fill_rect(fb, 108, row_y, 744, 34, 0x002B_4474);
+                Self::stroke_rect(fb, 108, row_y, 744, 34, 0x0078_F0A0);
+            } else if selected && unlocked {
+                Self::fill_rect(fb, 108, row_y, 744, 34, 0x0020_3254);
+                Self::stroke_rect(fb, 108, row_y, 744, 34, 0x00FF_E252);
+            }
+
+            let letter = (b'A' + lvl as u8) as char;
+            let screen_col = if hovered || selected {
+                0x00FF_E858
+            } else if unlocked {
+                0x00F0_F4FF
             } else {
-                ("Password not recognised".to_string(), 0x00FF_6858)
+                0x0064_7492
             };
             self.draw_text_2x(
                 fb,
-                WIN_W as isize / 2,
-                448,
-                &msg,
-                TextStyle { size: 26.0, bold: true, rgb: col, align: TextAlign::Center, shadow: true },
+                128,
+                row_y as isize + 4,
+                &format!("Screen {}", letter),
+                TextStyle {
+                    size: 19.0,
+                    bold: hovered || selected || unlocked,
+                    rgb: screen_col,
+                    align: TextAlign::Left,
+                    shadow: hovered || selected,
+                },
             );
+
+            let (badge, badge_col) = if completed {
+                ("DONE", 0x0078_E890)
+            } else if unlocked && lvl == next_lvl {
+                ("NEXT", 0x00FF_D848)
+            } else if unlocked {
+                ("OPEN", 0x006E_D8FF)
+            } else {
+                ("LOCKED", 0x0058_6682)
+            };
+            self.draw_text_2x(
+                fb,
+                318,
+                row_y as isize + 4,
+                badge,
+                TextStyle {
+                    size: 17.0,
+                    bold: true,
+                    rgb: badge_col,
+                    align: TextAlign::Center,
+                    shadow: false,
+                },
+            );
+
+            let (pw_text, pw_col) = if unlocked {
+                (
+                    password,
+                    if hovered || selected {
+                        0x00FF_FFFF
+                    } else {
+                        0x00D8_E4F8
+                    },
+                )
+            } else {
+                ("••••••••", 0x004E_5C76)
+            };
+            self.draw_text_2x(
+                fb,
+                404,
+                row_y as isize + 4,
+                pw_text,
+                TextStyle {
+                    size: 19.0,
+                    bold: hovered || selected,
+                    rgb: pw_col,
+                    align: TextAlign::Left,
+                    shadow: hovered || selected,
+                },
+            );
+
+            // Clickable Play (▶) icon button on every unlocked row
+            if unlocked {
+                let pill_bg = if hovered {
+                    0x002E_B85C
+                } else if selected {
+                    0x0024_8C4A
+                } else {
+                    0x001D_683A
+                };
+                let pill_border = if hovered { 0x00FF_FFFF } else { 0x0068_E890 };
+                Self::fill_rect(fb, 768, row_y + 4, 72, 26, pill_bg);
+                Self::stroke_rect(fb, 768, row_y + 4, 72, 26, pill_border);
+                Self::draw_play_triangle(fb, 797, row_y + 9, 15, 16, 0x00FF_FFFF);
+            }
         }
+
+        self.draw_text_2x(
+            fb,
+            WIN_W as isize / 2,
+            716,
+            "ESC or F4 to go back without changing level",
+            TextStyle {
+                size: 17.0,
+                bold: true,
+                rgb: 0x00B8_C8E4,
+                align: TextAlign::Center,
+                shadow: true,
+            },
+        );
     }
 
     fn render_high_score_entry(&mut self, game: &ReptonGame, fb: &mut [u32]) {
@@ -784,7 +1192,13 @@ impl HiResRenderer {
             WIN_W as isize / 2,
             300,
             "Congratulations! Enter your name:",
-            TextStyle { size: 28.0, bold: true, rgb: 0x00FF_E252, align: TextAlign::Center, shadow: true },
+            TextStyle {
+                size: 28.0,
+                bold: true,
+                rgb: 0x00FF_E252,
+                align: TextAlign::Center,
+                shadow: true,
+            },
         );
 
         Self::fill_rect(fb, 220, 370, 520, 64, 0x0010_182A);
@@ -796,7 +1210,13 @@ impl HiResRenderer {
             WIN_W as isize / 2,
             384,
             &display,
-            TextStyle { size: 28.0, bold: true, rgb: 0x00FF_FFFF, align: TextAlign::Center, shadow: true },
+            TextStyle {
+                size: 28.0,
+                bold: true,
+                rgb: 0x00FF_FFFF,
+                align: TextAlign::Center,
+                shadow: true,
+            },
         );
     }
 
@@ -810,15 +1230,39 @@ impl HiResRenderer {
             WIN_W as isize / 2,
             218,
             "By Superior Software — High Scores",
-            TextStyle { size: 22.0, bold: true, rgb: 0x00FF_E252, align: TextAlign::Center, shadow: true },
+            TextStyle {
+                size: 22.0,
+                bold: true,
+                rgb: 0x00FF_E252,
+                align: TextAlign::Center,
+                shadow: true,
+            },
         );
 
         Self::fill_rect(fb, 180, 260, 600, 368, 0x0016_2036);
         Self::stroke_rect(fb, 180, 260, 600, 368, 0x0046_5A82);
 
-        let rank_st = TextStyle { size: 22.0, bold: true, rgb: 0x00FF_E252, align: TextAlign::Left, shadow: true };
-        let score_st = TextStyle { size: 22.0, bold: true, rgb: 0x008A_E898, align: TextAlign::Right, shadow: true };
-        let name_st = TextStyle { size: 22.0, bold: false, rgb: 0x00F0_F4FF, align: TextAlign::Left, shadow: true };
+        let rank_st = TextStyle {
+            size: 22.0,
+            bold: true,
+            rgb: 0x00FF_E252,
+            align: TextAlign::Left,
+            shadow: true,
+        };
+        let score_st = TextStyle {
+            size: 22.0,
+            bold: true,
+            rgb: 0x008A_E898,
+            align: TextAlign::Right,
+            shadow: true,
+        };
+        let name_st = TextStyle {
+            size: 22.0,
+            bold: false,
+            rgb: 0x00F0_F4FF,
+            align: TextAlign::Left,
+            shadow: true,
+        };
 
         for (i, (sc, name)) in game.high_scores_list().into_iter().take(8).enumerate() {
             let y = 276 + (i as isize) * 42;
@@ -832,25 +1276,40 @@ impl HiResRenderer {
             WIN_W as isize / 2,
             646,
             &format!("Last Score : {}", game.score),
-            TextStyle { size: 22.0, bold: true, rgb: 0x00FF_E252, align: TextAlign::Center, shadow: true },
+            TextStyle {
+                size: 22.0,
+                bold: true,
+                rgb: 0x00FF_E252,
+                align: TextAlign::Center,
+                shadow: true,
+            },
         );
         self.draw_text_2x(
             fb,
             WIN_W as isize / 2,
             694,
             "Press SPACE BAR to play",
-            TextStyle { size: 24.0, bold: true, rgb: 0x00FF_FFFF, align: TextAlign::Center, shadow: true },
+            TextStyle {
+                size: 24.0,
+                bold: true,
+                rgb: 0x00FF_FFFF,
+                align: TextAlign::Center,
+                shadow: true,
+            },
         );
     }
 
     fn render_completed(&mut self, game: &ReptonGame, fb: &mut [u32]) {
         let s = HIRES_SCALE as isize;
         self.fill_backdrop_gradient(fb, [20, 32, 62], [10, 14, 28]);
-        self.finished_banner.blit_clipped(fb, 96 * s, 80 * s, FULL_CLIP);
+        self.finished_banner
+            .blit_clipped(fb, 96 * s, 80 * s, FULL_CLIP);
 
         self.repton_poses[10].blit_clipped(fb, 432 * s, 290 * s, FULL_CLIP);
-        self.object_sprite(0, 0x1E).blit_clipped(fb, 280 * s, 290 * s, FULL_CLIP);
-        self.object_sprite(0, 0x1E).blit_clipped(fb, 584 * s, 290 * s, FULL_CLIP);
+        self.object_sprite(0, 0x1E)
+            .blit_clipped(fb, 280 * s, 290 * s, FULL_CLIP);
+        self.object_sprite(0, 0x1E)
+            .blit_clipped(fb, 584 * s, 290 * s, FULL_CLIP);
 
         let msg = if game.started_on_level == 0 {
             "Amazing! Now try again."
@@ -862,14 +1321,26 @@ impl HiResRenderer {
             WIN_W as isize / 2,
             450,
             msg,
-            TextStyle { size: 26.0, bold: true, rgb: 0x00FF_E252, align: TextAlign::Center, shadow: true },
+            TextStyle {
+                size: 26.0,
+                bold: true,
+                rgb: 0x00FF_E252,
+                align: TextAlign::Center,
+                shadow: true,
+            },
         );
         self.draw_text_2x(
             fb,
             WIN_W as isize / 2,
             620,
             "Press SPACE to continue",
-            TextStyle { size: 24.0, bold: true, rgb: 0x00FF_FFFF, align: TextAlign::Center, shadow: true },
+            TextStyle {
+                size: 24.0,
+                bold: true,
+                rgb: 0x00FF_FFFF,
+                align: TextAlign::Center,
+                shadow: true,
+            },
         );
     }
 
@@ -881,7 +1352,13 @@ impl HiResRenderer {
             WIN_W as isize / 2,
             358,
             text,
-            TextStyle { size: 34.0, bold: true, rgb: color, align: TextAlign::Center, shadow: true },
+            TextStyle {
+                size: 34.0,
+                bold: true,
+                rgb: color,
+                align: TextAlign::Center,
+                shadow: true,
+            },
         );
     }
 }

@@ -4,17 +4,31 @@
 //! dark charcoal bezel, hover & active highlights, mouse clickable and triggered by F1–F12.
 //! All 12 keys (F1–F12) are shown, with F12 reserved for a future Hi-Res toggle.
 
+use crate::pad::PadStyle;
 use crate::video::{GAME_H, STRIP_H, WIN_W};
 
 const BG: u32 = 0x0014_1418;
 const BORDER: u32 = 0x0032_323C;
 const BTN_BG: u32 = 0x0024_242E;
-const BTN_HOVER: u32 = 0x0034_3444;
+const BTN_HOVER: u32 = 0x003A_3A4E;
 const BTN_ACTIVE: u32 = 0x009E_1818;
+const BTN_ACTIVE_HOVER: u32 = 0x00C4_2C2C;
 const CAP_RED: u32 = 0x00D8_2828;
+const CAP_RED_HOVER: u32 = 0x00F4_4444;
 const CAP_DIM: u32 = 0x003E_3E4A;
+const HOVER_OUTLINE: u32 = 0x00E8_E8F4;
 const TEXT_WHITE: u32 = 0x00EC_ECEC;
 const TEXT_DIM: u32 = 0x0078_7884;
+
+// Custom 8×8 PlayStation face-button glyph codes & iconic colours
+const PS_CROSS: u8 = 0x01;
+const PS_CIRCLE: u8 = 0x02;
+const PS_TRIANGLE: u8 = 0x03;
+const PS_SQUARE: u8 = 0x04;
+const COL_PS_CROSS: u32 = 0x0068_B4FF;
+const COL_PS_CIRCLE: u32 = 0x00FF_7070;
+const COL_PS_TRIANGLE: u32 = 0x005E_E8A4;
+const COL_PS_SQUARE: u32 = 0x00F4_84D4;
 
 pub const NUM_KEYS: usize = 12;
 
@@ -49,20 +63,52 @@ pub struct StripState {
     pub in_game: bool,
     pub on_status: bool,
     pub can_password: bool,
+    pub on_password: bool,
     pub can_map: bool,
     pub on_map: bool,
     pub controller_connected: bool,
     pub use_controller: bool,
+    pub pad_style: PadStyle,
     pub fullscreen: bool,
     pub hires: bool,
 }
 
 pub fn build_buttons(st: &StripState) -> [StripButton; NUM_KEYS] {
+    let play_key = match st.pad_style {
+        PadStyle::None => "SPACE",
+        PadStyle::Xbox => "Btn A",
+        PadStyle::PlayStation => "Btn \x01",
+    };
+    let status_key = match st.pad_style {
+        PadStyle::None => "RETURN",
+        PadStyle::Xbox => "Btn B",
+        PadStyle::PlayStation => "Btn \x02",
+    };
+    let map_key = if !st.can_map {
+        "A-H Only"
+    } else {
+        match st.pad_style {
+            PadStyle::None => "M",
+            PadStyle::Xbox => "Btn Y",
+            PadStyle::PlayStation => "Btn \x03",
+        }
+    };
+    let kill_key = match st.pad_style {
+        PadStyle::None => "ESCAPE",
+        PadStyle::Xbox => "LB+RB",
+        PadStyle::PlayStation => "L1+R1",
+    };
+    let back_key = match st.pad_style {
+        PadStyle::None => "ESC",
+        PadStyle::Xbox => "Btn B",
+        PadStyle::PlayStation => "Btn \x02",
+    };
+
     [
         StripButton {
             key_cap: "F1",
             label1: if st.in_game { "Playing" } else { "Play" },
-            label2: "SPACE",
+            label2: play_key,
             action: StripAction::PlaySpace,
             enabled: !st.in_game,
             active_on: st.in_game,
@@ -70,7 +116,7 @@ pub fn build_buttons(st: &StripState) -> [StripButton; NUM_KEYS] {
         StripButton {
             key_cap: "F2",
             label1: "Status",
-            label2: "RETURN",
+            label2: status_key,
             action: StripAction::StatusReturn,
             enabled: st.in_game,
             active_on: st.on_status,
@@ -78,18 +124,18 @@ pub fn build_buttons(st: &StripState) -> [StripButton; NUM_KEYS] {
         StripButton {
             key_cap: "F3",
             label1: if st.on_map { "Close" } else { "Map" },
-            label2: if st.can_map { "M" } else { "A-H Only" },
+            label2: map_key,
             action: StripAction::ShowMap,
             enabled: (st.on_status || st.in_game || st.on_map) && st.can_map,
             active_on: st.on_map,
         },
         StripButton {
             key_cap: "F4",
-            label1: "Password",
-            label2: "P",
+            label1: if st.on_password { "Back" } else { "Password" },
+            label2: if st.on_password { back_key } else { "P" },
             action: StripAction::Password,
-            enabled: st.can_password,
-            active_on: false,
+            enabled: st.can_password || st.on_password,
+            active_on: st.on_password,
         },
         StripButton {
             key_cap: "F5",
@@ -110,9 +156,9 @@ pub fn build_buttons(st: &StripState) -> [StripButton; NUM_KEYS] {
         StripButton {
             key_cap: "F7",
             label1: "Kill",
-            label2: "ESCAPE",
+            label2: kill_key,
             action: StripAction::KillRepton,
-            enabled: st.in_game || st.on_status,
+            enabled: st.in_game,
             active_on: false,
         },
         StripButton {
@@ -139,19 +185,19 @@ pub fn build_buttons(st: &StripState) -> [StripButton; NUM_KEYS] {
         },
         StripButton {
             key_cap: "F10",
+            label1: if st.fullscreen { "Window" } else { "Full" },
+            label2: "Cmd-F",
+            action: StripAction::ToggleFullscreen,
+            enabled: true,
+            active_on: st.fullscreen,
+        },
+        StripButton {
+            key_cap: "F11",
             label1: "",
             label2: "",
             action: StripAction::Unused,
             enabled: false,
             active_on: false,
-        },
-        StripButton {
-            key_cap: "F11",
-            label1: if st.fullscreen { "Window" } else { "Full" },
-            label2: if st.fullscreen { "Mode" } else { "Screen" },
-            action: StripAction::ToggleFullscreen,
-            enabled: true,
-            active_on: st.fullscreen,
         },
         StripButton {
             key_cap: "F12",
@@ -222,24 +268,36 @@ fn render_strip_scaled(
         let by = y_base + 6 * scale;
         let bh = (STRIP_H - 12) * scale;
 
-        let bg = if Some(i) == pressed || b.active_on {
-            BTN_ACTIVE
-        } else if Some(i) == hover && b.enabled {
+        let is_hovered = Some(i) == hover && b.enabled;
+        let bg = if Some(i) == pressed {
+            BTN_ACTIVE_HOVER
+        } else if b.active_on {
+            if is_hovered {
+                BTN_ACTIVE_HOVER
+            } else {
+                BTN_ACTIVE
+            }
+        } else if is_hovered {
             BTN_HOVER
         } else {
             BTN_BG
         };
+        let cap_col = if !b.enabled {
+            CAP_DIM
+        } else if is_hovered {
+            CAP_RED_HOVER
+        } else {
+            CAP_RED
+        };
         fill_rect_s(buf, stride, max_y, bx, by, bw, bh, bg);
-        fill_rect_s(
-            buf,
-            stride,
-            max_y,
-            bx,
-            by,
-            bw,
-            14 * scale,
-            if b.enabled { CAP_RED } else { CAP_DIM },
-        );
+        fill_rect_s(buf, stride, max_y, bx, by, bw, 14 * scale, cap_col);
+        if is_hovered {
+            // Crisp 1px bright outline so hovered keys (including active toggles) stand out clearly
+            fill_rect_s(buf, stride, max_y, bx, by, bw, scale, HOVER_OUTLINE);
+            fill_rect_s(buf, stride, max_y, bx, by + bh - scale, bw, scale, HOVER_OUTLINE);
+            fill_rect_s(buf, stride, max_y, bx, by, scale, bh, HOVER_OUTLINE);
+            fill_rect_s(buf, stride, max_y, bx + bw - scale, by, scale, bh, HOVER_OUTLINE);
+        }
 
         let fg = if b.enabled { TEXT_WHITE } else { TEXT_DIM };
         let cx = bx + bw / 2;
@@ -293,6 +351,17 @@ fn draw_text_centered_s(
     let x0 = cx.saturating_sub(w / 2);
     for (i, ch) in text.bytes().enumerate() {
         let glyph = glyph_8x8(ch);
+        let ch_color = if color == TEXT_WHITE {
+            match ch {
+                PS_CROSS => COL_PS_CROSS,
+                PS_CIRCLE => COL_PS_CIRCLE,
+                PS_TRIANGLE => COL_PS_TRIANGLE,
+                PS_SQUARE => COL_PS_SQUARE,
+                _ => color,
+            }
+        } else {
+            color
+        };
         let gx0 = x0 + i * char_w;
         for (r, &bits) in glyph.iter().enumerate() {
             if bits == 0 {
@@ -310,7 +379,7 @@ fn draw_text_centered_s(
                     if px0 < px1 {
                         for py in py0..py1 {
                             let row = py * stride;
-                            buf[row + px0..row + px1].fill(color);
+                            buf[row + px0..row + px1].fill(ch_color);
                         }
                     }
                 }
@@ -319,9 +388,14 @@ fn draw_text_centered_s(
     }
 }
 
-/// Crisp BBC Micro-style 8×8 bitmap font for the function key strip (ASCII 32..=122).
+/// Crisp BBC Micro-style 8×8 bitmap font + custom PlayStation button glyphs.
 fn glyph_8x8(ch: u8) -> [u8; 8] {
     match ch {
+        PS_CROSS => [0x81, 0xC3, 0x66, 0x3C, 0x3C, 0x66, 0xC3, 0x81],
+        PS_CIRCLE => [0x3C, 0x66, 0xC3, 0xC3, 0xC3, 0xC3, 0x66, 0x3C],
+        PS_TRIANGLE => [0x18, 0x3C, 0x24, 0x66, 0x42, 0xC3, 0xFF, 0x00],
+        PS_SQUARE => [0xFF, 0xC3, 0xC3, 0xC3, 0xC3, 0xC3, 0xFF, 0x00],
+        b'+' => [0x00, 0x18, 0x18, 0x7E, 0x18, 0x18, 0x00, 0x00],
         b' ' => [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00],
         b'(' => [0x0C, 0x18, 0x30, 0x30, 0x30, 0x18, 0x0C, 0x00],
         b')' => [0x30, 0x18, 0x0C, 0x0C, 0x0C, 0x18, 0x30, 0x00],

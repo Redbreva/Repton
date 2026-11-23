@@ -6,10 +6,10 @@
 //! Controls (when Controller mode is active via F9):
 //! - D-Pad / Left Stick   : Move Repton (Up / Down / Left / Right)
 //! - A / Cross (South)    : SPACE (Play / Resume / Close Map / Continue)
-//! - B / Circle (East)    : RETURN (Status / Pause Screen)
+//! - B / Circle (East)    : RETURN (Status / Pause Screen) / Back on Levels
 //! - Start / Options      : RETURN (in game) / SPACE (on menus)
 //! - Y / Triangle (North) : M (Toggle Mini-Map on Screens A–H)
-//! - View / Share (Select): ESCAPE (Kill Repton if trapped)
+//! - LB+RB / L1+R1        : ESCAPE (Kill Repton if trapped — deliberate two-button chord)
 
 use gilrs::{Axis, Button, GamepadId, Gilrs};
 
@@ -20,8 +20,16 @@ const AXIS_DOMINANCE: f32 = 1.25;
 const STICK_SMOOTHING: f32 = 0.45;
 const STICK_HOLD_FRAMES: u8 = 3; // ~60 ms at 50 Hz to avoid accidental twitch moves
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PadStyle {
+    None,
+    Xbox,
+    PlayStation,
+}
+
 #[derive(Default)]
 struct Reading {
+    is_playstation: bool,
     stick_x: f32,
     stick_y: f32,
     dpad_up: bool,
@@ -31,6 +39,8 @@ struct Reading {
     south: bool,
     east: bool,
     north: bool,
+    left_shoulder: bool,
+    right_shoulder: bool,
     start: bool,
     select: bool,
 }
@@ -49,9 +59,11 @@ pub struct Pad {
     id: Option<GamepadId>,
     pub connected: bool,
     pub use_controller: bool,
+    pub style: PadStyle,
     prev_south: bool,
     prev_east: bool,
     prev_north: bool,
+    prev_kill_chord: bool,
     prev_start: bool,
     prev_select: bool,
     smooth_x: f32,
@@ -73,9 +85,11 @@ impl Pad {
             id: None,
             connected: false,
             use_controller: false,
+            style: PadStyle::None,
             prev_south: false,
             prev_east: false,
             prev_north: false,
+            prev_kill_chord: false,
             prev_start: false,
             prev_select: false,
             smooth_x: 0.0,
@@ -83,11 +97,24 @@ impl Pad {
             pending_dir: StickDir::None,
             pending_frames: 0,
         };
-        if p.read().is_some() {
+        if let Some(r) = p.read() {
             p.connected = true;
             p.use_controller = true;
+            p.style = if r.is_playstation {
+                PadStyle::PlayStation
+            } else {
+                PadStyle::Xbox
+            };
         }
         p
+    }
+
+    pub fn active_style(&self) -> PadStyle {
+        if self.connected && self.use_controller {
+            self.style
+        } else {
+            PadStyle::None
+        }
     }
 
     pub fn toggle_mode(&mut self) {
@@ -102,6 +129,7 @@ impl Pad {
         #[cfg(target_os = "macos")]
         if let Some(r) = crate::gc_pad::read() {
             return Some(Reading {
+                is_playstation: r.is_playstation,
                 stick_x: r.stick_x,
                 stick_y: r.stick_y,
                 dpad_up: r.dpad_up,
@@ -111,6 +139,8 @@ impl Pad {
                 south: r.south,
                 east: r.east,
                 north: r.north,
+                left_shoulder: r.left_shoulder,
+                right_shoulder: r.right_shoulder,
                 start: r.start,
                 select: r.select,
             });
@@ -123,7 +153,15 @@ impl Pad {
             self.id = gilrs.gamepads().map(|(id, _)| id).next();
         }
         let pad = gilrs.connected_gamepad(self.id?)?;
+        let name = pad.name().to_lowercase();
+        let is_playstation = name.contains("dualshock")
+            || name.contains("dualsense")
+            || name.contains("playstation")
+            || name.contains("sony")
+            || name.contains("ps4")
+            || name.contains("ps5");
         Some(Reading {
+            is_playstation,
             stick_x: pad.value(Axis::LeftStickX),
             stick_y: pad.value(Axis::LeftStickY),
             dpad_up: pad.is_pressed(Button::DPadUp),
@@ -133,6 +171,8 @@ impl Pad {
             south: pad.is_pressed(Button::South),
             east: pad.is_pressed(Button::East),
             north: pad.is_pressed(Button::North),
+            left_shoulder: pad.is_pressed(Button::LeftTrigger),
+            right_shoulder: pad.is_pressed(Button::RightTrigger),
             start: pad.is_pressed(Button::Start),
             select: pad.is_pressed(Button::Select),
         })
@@ -150,23 +190,34 @@ impl Pad {
         }
 
         let Some(r) = reading else {
+            self.style = PadStyle::None;
             self.prev_south = false;
             self.prev_east = false;
             self.prev_north = false;
+            self.prev_kill_chord = false;
             self.prev_start = false;
             self.prev_select = false;
             return None;
         };
 
+        self.style = if r.is_playstation {
+            PadStyle::PlayStation
+        } else {
+            PadStyle::Xbox
+        };
+
+        let kill_chord = r.left_shoulder && r.right_shoulder;
         let south_edge = r.south && !self.prev_south;
         let east_edge = r.east && !self.prev_east;
         let north_edge = r.north && !self.prev_north;
+        let kill_chord_edge = kill_chord && !self.prev_kill_chord;
         let start_edge = r.start && !self.prev_start;
         let select_edge = r.select && !self.prev_select;
 
         self.prev_south = r.south;
         self.prev_east = r.east;
         self.prev_north = r.north;
+        self.prev_kill_chord = kill_chord;
         self.prev_start = r.start;
         self.prev_select = r.select;
 
@@ -228,14 +279,15 @@ impl Pad {
         }
 
         let in_game = matches!(mode, GameMode::Playing);
+        let on_password = matches!(mode, GameMode::PasswordEntry);
         Some(InputState {
             up,
             down,
             left,
             right,
-            space_pressed: south_edge || (!in_game && start_edge),
-            return_pressed: east_edge || (in_game && start_edge),
-            escape_pressed: select_edge,
+            space_pressed: south_edge || (!in_game && !on_password && start_edge),
+            return_pressed: (!on_password && east_edge) || (in_game && start_edge),
+            escape_pressed: kill_chord_edge || select_edge || (on_password && east_edge),
             map_pressed: north_edge,
             ..InputState::default()
         })

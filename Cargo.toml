@@ -1,6 +1,6 @@
 [package]
 name = "bbc_repton"
-version = "0.4.1"
+version = "0.5.0"
 edition = "2021"
 description = "Superior Software Repton (1985 BBC Micro) — Authentic Standalone Native Rust Edition"
 

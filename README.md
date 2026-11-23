@@ -12,14 +12,15 @@ A standalone, feature-complete native Rust conversion of **Superior Software's R
 
 - **Modern Polyphonic Warm Soundscape (Hi-Res Mode)**: Switching to Hi-Res mode (`F12`) seamlessly switches audio to a stereo 28-voice polyphonic synth driven by the original Repton score — featuring a warm singing lead, octave-lower lush harmony pad, deep analog bass, subtle evolving ambient bed, damped stereo reverb, and modernized stereo sound effects (music balanced at 50% volume, SFX at 100%).
 - **Interactive Map View with Position Marker (`M` / `F3` / `Y` / `Triangle`)**: Accessible directly from in-game or the Status menu on Screens A–H, displaying a pulsing current-position marker for Repton in both Hi-Res and BBC modes and returning straight to gameplay when closed.
-- **Resizable Window & Full Screen (`F11`)**: Smooth macOS aspect-ratio-locked window resizing (`960:832`) plus one-click / `F11` native macOS Full Screen toggle with full mouse-mapped function strip support.
+- **Resizable Window & Full Screen (`F10` / `Cmd+F`)**: Smooth macOS aspect-ratio-locked window resizing (`960:832`) plus `F10` / `Cmd+F` / `Ctrl+Cmd+F` native macOS Full Screen toggle with full mouse-mapped function strip support.
 - **Native macOS App & Dock Icon**: Includes a custom 1024×1024 macOS icon (`assets/AppIcon.png` / `assets/AppIcon.icns`) set automatically in the Dock at runtime and packaged into `BBC Repton.app` via `./bundle_app.sh`.
-- **Built-in 12-key Function Key Strip** (`F1`–`F12`) at the bottom of the game window (clickable with mouse or triggered via `F1`–`F12`), including `F9` Controller/Keyboard toggle, `F11` Full Screen toggle, and `F12` Hi-Res/BBC View toggle.
+- **Persistent Progress, Passwords & Level Select (`P` / `F4`)**: Automatically saves completed screens, discovered passwords, and the 8-entry high score table to `~/Library/Application Support/BBC Repton/progress.txt`. Pressing `P` or `F4` opens the unified Passwords screen (in both Hi-Res and BBC views) with manual password entry, a clickable Play (`▶`) button on every unlocked screen, pre-selection on the first uncompleted screen, and `ESC` / `F4` to exit cleanly.
+- **Built-in 12-key Function Key Strip** (`F1`–`F12`) at the bottom of the game window (clickable with mouse or triggered via `F1`–`F12`), dynamically displaying Xbox or custom PlayStation button glyphs when Controller mode is active, including `F4` Passwords & Level Select, `F9` Controller/Keyboard toggle, `F10` Full Screen toggle, and `F12` Hi-Res/BBC View toggle.
 
 ## Download & Running on macOS (Apple Silicon / M3)
 
 ### Prebuilt macOS App (Recommended)
-Download the latest release (`BBC_Repton_v0.4.1_macOS_AppleSilicon.zip`) from the [GitHub Releases](https://github.com/Redbreva/BBC_Repton/releases/tag/v0.4.1) page, unzip, and move `BBC Repton.app` to `/Applications`.
+Download the latest release (`BBC_Repton_v0.5_macOS_AppleSilicon.zip`) from the [GitHub Releases](https://github.com/Redbreva/BBC_Repton/releases/tag/v0.5) page, unzip, and move `BBC Repton.app` to `/Applications`.
 
 ### Build from Source
 
@@ -45,13 +46,13 @@ open "BBC Repton.app"
 | Play / Resume | `SPACE` | `F1` |
 | Pause / Status Screen | `RETURN` | `F2` |
 | Mini-Map (Screens A–H) | `M` | `F3` |
-| Enter Password (new game) | `P` | `F4` |
+| Passwords & Level Select | `P` | `F4` *(type password or click `▶` on any unlocked screen)* |
 | Sound On / Off | `S` / `Q` | `F5` (toggle) |
 | Music On / Off | `D` / `W` | `F6` (toggle) |
-| Kill Repton (if trapped) | `ESCAPE` | `F7` |
+| Kill Repton (if trapped) | `ESCAPE` | `F7` *(in-game only)* |
 | Restart Game | `R` | `F8` |
 | Controller / Keyboard Toggle | — | `F9` *(Xbox & PS5 DualSense / DualShock)* |
-| Full Screen / Window Toggle | — | `F11` |
+| Full Screen / Window Toggle | — | `F10` / `Cmd+F` |
 | Hi-Res / BBC View Toggle | — | `F12` *(switches graphics & audio)* |
 
 ### Controller Controls (Xbox & PS5 DualSense / PS4 DualShock)
@@ -63,4 +64,4 @@ Supports both Bluetooth (via macOS `GameController.framework`) and USB (`gilrs`)
 - **B / Circle**: Status / Pause Screen (`RETURN`)
 - **Start / Options**: Status / Pause (in game) or Play (on menus)
 - **Y / Triangle**: Toggle Mini-Map (in-game & menu, Screens A–H)
-- **View / Share**: Kill Repton (`ESCAPE`)
+- **LB + RB / L1 + R1**: Kill Repton (`ESCAPE`) — press both shoulder buttons together

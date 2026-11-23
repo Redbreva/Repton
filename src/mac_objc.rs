@@ -157,6 +157,19 @@ pub unsafe fn msg_rect(obj: Id, s: Id) -> NSRect {
 }
 
 #[inline]
+pub unsafe fn msg_point(obj: Id, s: Id) -> NSPoint {
+    let f: extern "C" fn(Id, Id) -> NSPoint = std::mem::transmute(objc_msgSend as *const ());
+    f(obj, s)
+}
+
+#[inline]
+pub unsafe fn msg_convert_point(obj: Id, s: Id, pt: NSPoint, from_view: Id) -> NSPoint {
+    let f: extern "C" fn(Id, Id, NSPoint, Id) -> NSPoint =
+        std::mem::transmute(objc_msgSend as *const ());
+    f(obj, s, pt, from_view)
+}
+
+#[inline]
 pub unsafe fn msg1_rect_void(obj: Id, s: Id, rect: NSRect) {
     if obj.is_null() {
         return;
@@ -182,4 +195,24 @@ pub unsafe fn msg_bytes_len(obj: Id, s: Id, ptr: *const u8, len: usize) -> Id {
     let f: extern "C" fn(Id, Id, *const u8, usize) -> Id =
         std::mem::transmute(objc_msgSend as *const ());
     f(obj, s, ptr, len)
+}
+
+/// Convert an `NSString*` into a Rust `String` via `[ns_str UTF8String]`.
+pub unsafe fn nsstring_to_string(ns_str: Id) -> Option<String> {
+    if ns_str.is_null() {
+        return None;
+    }
+    let f: extern "C" fn(Id, Id) -> *const c_char = std::mem::transmute(objc_msgSend as *const ());
+    let ptr = f(ns_str, sel(c"UTF8String"));
+    if ptr.is_null() {
+        return None;
+    }
+    Some(CStr::from_ptr(ptr).to_string_lossy().into_owned())
+}
+
+/// Create an autoreleased `NSString*` from a NUL-terminated UTF-8 `CStr`.
+pub unsafe fn nsstring_from_cstr(s: &CStr) -> Id {
+    let f: extern "C" fn(Id, Id, *const c_char) -> Id =
+        std::mem::transmute(objc_msgSend as *const ());
+    f(class(c"NSString"), sel(c"stringWithUTF8String:"), s.as_ptr())
 }
