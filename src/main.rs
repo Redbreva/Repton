@@ -264,6 +264,9 @@ fn main() {
                 .and_then(|(mx, my)| map_mouse_to_fb(mx, my, win_w as f32, win_h as f32))
         };
         let hover = fb_mouse.and_then(|(fx, fy)| button_at(fx, fy));
+        let hovered_col_tab =
+            fb_mouse.and_then(|(fx, fy)| game.collection_tab_at(fx, fy, hires_mode));
+        game.hovered_collection_tab = hovered_col_tab;
         let hovered_pack_tab =
             fb_mouse.and_then(|(fx, fy)| game.pack_tab_at(fx, fy, hires_mode));
         game.hovered_pack_tab = hovered_pack_tab;
@@ -273,7 +276,9 @@ fn main() {
 
         let mouse_down = window.get_mouse_down(MouseButton::Left);
         if mouse_down && !prev_mouse_down {
-            if let Some(tab) = hovered_pack_tab {
+            if let Some(col) = hovered_col_tab {
+                game.select_browsing_collection(col);
+            } else if let Some(tab) = hovered_pack_tab {
                 game.select_browsing_pack(tab);
             } else if let Some(lvl) = hovered_pw_row {
                 game.launch_level(game.browsing_pack_idx, lvl, &audio);

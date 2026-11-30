@@ -940,7 +940,8 @@ impl HiResRenderer {
             .blit_clipped(fb, 756 * s, 410 * s, FULL_CLIP);
 
         let subtitle = if game.is_repton3() {
-            format!("Repton +  •  Repton 3 ({})", game.current_pack_name())
+            let p = &game.packs[game.pack_idx];
+            format!("Repton +  •  {} — {}", p.collection().full_name(), p.name())
         } else {
             "Repton +  •  Repton 1 (Superior Software)".to_string()
         };
@@ -1168,10 +1169,10 @@ impl HiResRenderer {
         self.draw_text_2x(
             fb,
             WIN_W as isize / 2,
-            22,
-            "Packs, Passwords & Level Select",
+            18,
+            "Games, Packs & Level Select",
             TextStyle {
-                size: 27.0,
+                size: 25.0,
                 bold: true,
                 rgb: 0x00FF_E252,
                 align: TextAlign::Center,
@@ -1179,18 +1180,20 @@ impl HiResRenderer {
             },
         );
 
-        // Pack Selector Tab Bar (y = 104..138, x = 104..856 — matches game.pack_tab_at)
-        let pack_count = game.packs.len().min(6);
-        if pack_count > 1 {
+        // Row 1: Game / Collection Tab Bar (y = 66..98, x = 104..856 — matches game.collection_tab_at)
+        let collections = game.available_collections();
+        let active_col = game.browsing_pack().collection();
+        if collections.len() > 1 {
             let total_w = 752usize;
             let gap = 8usize;
-            let tab_w = (total_w - gap * (pack_count - 1)) / pack_count;
-            for (idx, pack) in game.packs.iter().take(pack_count).enumerate() {
+            let count = collections.len();
+            let tab_w = (total_w - gap * (count - 1)) / count;
+            for (idx, &col) in collections.iter().enumerate() {
                 let tx = 104 + idx * (tab_w + gap);
-                let active = idx == game.browsing_pack_idx;
-                let hovered = game.hovered_pack_tab == Some(idx);
+                let active = col == active_col;
+                let hovered = game.hovered_collection_tab == Some(col);
                 let bg = if active {
-                    0x0026_4878
+                    0x002D_548A
                 } else if hovered {
                     0x001E_345A
                 } else {
@@ -1203,15 +1206,15 @@ impl HiResRenderer {
                 } else {
                     0x003D_5075
                 };
-                Self::fill_rect(fb, tx, 104, tab_w, 34, bg);
-                Self::stroke_rect(fb, tx, 104, tab_w, 34, border);
+                Self::fill_rect(fb, tx, 66, tab_w, 32, bg);
+                Self::stroke_rect(fb, tx, 66, tab_w, 32, border);
                 self.draw_text_2x(
                     fb,
                     (tx + tab_w / 2) as isize,
-                    110,
-                    pack.name(),
+                    72,
+                    col.short_label(),
                     TextStyle {
-                        size: 17.0,
+                        size: 15.5,
                         bold: active || hovered,
                         rgb: if active {
                             0x00FF_F4B8
@@ -1225,6 +1228,73 @@ impl HiResRenderer {
                     },
                 );
             }
+        }
+
+        // Row 2: Pack / Chapter Tab Bar within the selected collection (y = 106..138 — matches game.pack_tab_at)
+        let sub_packs = game.packs_in_collection(active_col);
+        if sub_packs.len() > 1 {
+            let count = sub_packs.len().min(6);
+            let total_w = 752usize;
+            let gap = 8usize;
+            let tab_w = (total_w - gap * (count - 1)) / count;
+            for (i, &pidx) in sub_packs.iter().take(count).enumerate() {
+                let pack = &game.packs[pidx];
+                let tx = 104 + i * (tab_w + gap);
+                let active = pidx == game.browsing_pack_idx;
+                let hovered = game.hovered_pack_tab == Some(pidx);
+                let bg = if active {
+                    0x001F_6B44
+                } else if hovered {
+                    0x001E_345A
+                } else {
+                    0x0011_1A2E
+                };
+                let border = if active {
+                    0x0078_F0A0
+                } else if hovered {
+                    0x00A0_D0FF
+                } else {
+                    0x0036_486A
+                };
+                Self::fill_rect(fb, tx, 106, tab_w, 32, bg);
+                Self::stroke_rect(fb, tx, 106, tab_w, 32, border);
+                self.draw_text_2x(
+                    fb,
+                    (tx + tab_w / 2) as isize,
+                    112,
+                    pack.name(),
+                    TextStyle {
+                        size: 16.0,
+                        bold: active || hovered,
+                        rgb: if active {
+                            0x00FF_FFFF
+                        } else if hovered {
+                            0x00E8_F4FF
+                        } else {
+                            0x0098_AECB
+                        },
+                        align: TextAlign::Center,
+                        shadow: active,
+                    },
+                );
+            }
+        } else {
+            // Single-pack collection (e.g. Repton 1)
+            Self::fill_rect(fb, 104, 106, 752, 32, 0x0013_223C);
+            Self::stroke_rect(fb, 104, 106, 752, 32, 0x003D_527A);
+            self.draw_text_2x(
+                fb,
+                WIN_W as isize / 2,
+                112,
+                game.browsing_pack().subtitle(),
+                TextStyle {
+                    size: 16.0,
+                    bold: true,
+                    rgb: 0x00B8_D0F0,
+                    align: TextAlign::Center,
+                    shadow: false,
+                },
+            );
         }
 
         // Manual password input bar

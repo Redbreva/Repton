@@ -20,6 +20,8 @@ import struct
 import sys
 from PIL import Image
 
+from collections import Counter
+
 BBC_COLOURS = {
     (0, 0, 0): 0,
     (255, 0, 0): 1,
@@ -30,6 +32,62 @@ BBC_COLOURS = {
     (0, 255, 255): 6,
     (255, 255, 255): 7,
 }
+BBC_RGB_LIST = [
+    (0, 0, 0),
+    (255, 0, 0),
+    (0, 255, 0),
+    (255, 255, 0),
+    (0, 0, 255),
+    (255, 0, 255),
+    (0, 255, 255),
+    (255, 255, 255),
+]
+
+
+def nearest_bbc(rgb: tuple[int, int, int]) -> int:
+    if rgb in BBC_COLOURS:
+        return BBC_COLOURS[rgb]
+    r, g, b = rgb
+    return min(
+        range(8),
+        key=lambda i: (r - BBC_RGB_LIST[i][0]) ** 2
+        + (g - BBC_RGB_LIST[i][1]) ** 2
+        + (b - BBC_RGB_LIST[i][2]) ** 2,
+    )
+
+
+def top4_bbc_palette(im: Image.Image) -> list[int]:
+    counts = Counter(nearest_bbc(px) for px in im.getdata())
+    # Always keep 0 (Black) as logical 0 if present, then top 3 remaining BBC colours
+    cols = [c for c, _ in counts.most_common()]
+    if 0 in cols:
+        cols.remove(0)
+        pal = [0] + cols[:3]
+    else:
+        pal = cols[:4]
+    while len(pal) < 4:
+        for fallback in (1, 2, 3, 7):
+            if fallback not in pal:
+                pal.append(fallback)
+                break
+    # Canonical order when {0, wall, 2, 3} matches standard BBC Repton 3
+    if set(pal) >= {0, 2, 3} and len(pal) == 4:
+        wall = next(c for c in pal if c not in (0, 2, 3))
+        return [0, wall, 2, 3]
+    return pal
+
+
+def nearest_in_palette(rgb: tuple[int, int, int], pal: list[int]) -> int:
+    bbc = nearest_bbc(rgb)
+    if bbc in pal:
+        return pal.index(bbc)
+    r, g, b = rgb
+    return min(
+        range(len(pal)),
+        key=lambda idx: (r - BBC_RGB_LIST[pal[idx]][0]) ** 2
+        + (g - BBC_RGB_LIST[pal[idx]][1]) ** 2
+        + (b - BBC_RGB_LIST[pal[idx]][2]) ** 2,
+    )
 
 FILE_SIZE = 0x2620
 NUM_MAPS = 8
@@ -73,21 +131,7 @@ def pack_episode(ep_dir: str, out_path: str) -> None:
     # Determine base palette from level 1 sprites.png so logical indices 0..3 stay consistent:
     # Logical 0 = Black (0), Logical 1 = level wall colour, Logical 2 = Green (2), Logical 3 = Yellow (3)
     base_im = Image.open(os.path.join(ep_dir, "sprites.png")).convert("RGB")
-    base_cols = sorted(BBC_COLOURS[c] for c in set(base_im.getdata()))
-    assert len(base_cols) <= 4, f"Expected <=4 colours, got {base_cols}"
-    # Build canonical logical palette for level 1: [0, wall_col, 2, 3] if present
-    def canonical_palette(cols: list[int]) -> list[int]:
-        pal = [0, 1, 2, 3]
-        others = [c for c in cols if c not in (0, 2, 3)]
-        wall = others[0] if others else (1 if 1 in cols else (cols[1] if len(cols) > 1 else 1))
-        pal[0] = 0 if 0 in cols else cols[0]
-        pal[1] = wall
-        pal[2] = 2 if 2 in cols else (cols[2] if len(cols) > 2 else 2)
-        pal[3] = 3 if 3 in cols else (cols[3] if len(cols) > 3 else 3)
-        return pal
-
-    base_pal = canonical_palette(base_cols)
-    base_col_to_log = {phys: idx for idx, phys in enumerate(base_pal)}
+    base_pal = top4_bbc_palette(base_im)
 
     for lvl in range(NUM_MAPS):
         map_path = os.path.join(ep_dir, f"map{lvl + 1}")
@@ -125,8 +169,7 @@ def pack_episode(ep_dir: str, out_path: str) -> None:
         if not os.path.exists(sp_path):
             sp_path = os.path.join(ep_dir, "sprites.png")
         im_lvl = Image.open(sp_path).convert("RGB")
-        lvl_cols = sorted(BBC_COLOURS[c] for c in set(im_lvl.getdata()))
-        pal = canonical_palette(lvl_cols)
+        pal = top4_bbc_palette(im_lvl)
         for c in range(4):
             buf[0x00E0 + lvl * 4 + c] = pal[c]
 
@@ -153,8 +196,7 @@ def pack_episode(ep_dir: str, out_path: str) -> None:
             for k in range(4):
                 px = ox + sx + k * 2
                 py = oy + sy
-                phys = BBC_COLOURS[base_im.getpixel((px, py))]
-                cols.append(base_col_to_log.get(phys, 0))
+                cols.append(nearest_in_palette(base_im.getpixel((px, py)), base_pal))
             buf[ptr] = encode_mode5_byte(*cols)
             ptr += 1
 
@@ -168,7 +210,17 @@ def pack_episode(ep_dir: str, out_path: str) -> None:
 def main() -> None:
     krepton_eps = "/tmp/krepton/episodes"
     out_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "repton3")
-    for name in ("prelude", "toccata", "finale"):
+    packs = (
+        # Repton 3 (Original)
+        "prelude", "toccata", "finale",
+        # Around the World in 40 Screens
+        "america", "arctic", "orient", "oceans", "africa",
+        # The Life of Repton
+        "baby", "school", "teens", "work", "oap",
+        # Repton Thru' Time
+        "prehistory", "egypt", "victoria", "now", "future",
+    )
+    for name in packs:
         pack_episode(os.path.join(krepton_eps, name), os.path.join(out_dir, f"{name}.bbc"))
 
 

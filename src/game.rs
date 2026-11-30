@@ -19,7 +19,7 @@ use crate::game_r3::R3State;
 use crate::key_strip::{StripAction, StripState};
 use crate::pad::PadStyle;
 use crate::progress::ProgressData;
-use crate::repton3::{load_all_packs, GamePack};
+use crate::repton3::{load_all_packs, GamePack, PackCollection};
 use crate::video::BbcScreen;
 
 // Object IDs (0x00..=0x1F)
@@ -136,6 +136,7 @@ pub struct ReptonGame {
     pub packs: Vec<GamePack>,
     pub pack_idx: usize,
     pub browsing_pack_idx: usize,
+    pub hovered_collection_tab: Option<PackCollection>,
     pub hovered_pack_tab: Option<usize>,
     pub(crate) r3: R3State,
 
@@ -213,6 +214,7 @@ impl ReptonGame {
             packs,
             pack_idx: 0,
             browsing_pack_idx: 0,
+            hovered_collection_tab: None,
             hovered_pack_tab: None,
             r3: R3State::default(),
             view_x: 2,
@@ -1803,6 +1805,7 @@ impl ReptonGame {
         self.text_buf.clear();
         self.password_error = false;
         self.hovered_password_row = None;
+        self.hovered_collection_tab = None;
         self.hovered_pack_tab = None;
         self.browsing_pack_idx = self.pack_idx;
         let pid = self.packs[self.browsing_pack_idx].id().to_string();
@@ -1819,6 +1822,7 @@ impl ReptonGame {
     pub fn close_password_screen(&mut self) {
         self.password_error = false;
         self.hovered_password_row = None;
+        self.hovered_collection_tab = None;
         self.hovered_pack_tab = None;
         if self.levels_return_to_play {
             self.levels_return_to_play = false;
@@ -1826,6 +1830,34 @@ impl ReptonGame {
         } else {
             self.render_status_screen();
             self.mode = GameMode::Status;
+        }
+    }
+
+    pub fn available_collections(&self) -> Vec<PackCollection> {
+        let mut cols = Vec::new();
+        for p in &self.packs {
+            let c = p.collection();
+            if !cols.contains(&c) {
+                cols.push(c);
+            }
+        }
+        cols
+    }
+
+    pub fn packs_in_collection(&self, col: PackCollection) -> Vec<usize> {
+        self.packs
+            .iter()
+            .enumerate()
+            .filter_map(|(i, p)| if p.collection() == col { Some(i) } else { None })
+            .collect()
+    }
+
+    pub fn select_browsing_collection(&mut self, col: PackCollection) {
+        if self.packs[self.browsing_pack_idx].collection() == col {
+            return;
+        }
+        if let Some(&first_idx) = self.packs_in_collection(col).first() {
+            self.select_browsing_pack(first_idx);
         }
     }
 
@@ -1866,6 +1898,7 @@ impl ReptonGame {
         self.levels_return_to_play = false;
         self.password_error = false;
         self.hovered_password_row = None;
+        self.hovered_collection_tab = None;
         self.hovered_pack_tab = None;
         self.level = lvl;
         self.started_on_level = lvl;
@@ -1918,18 +1951,44 @@ impl ReptonGame {
         }
     }
 
-    /// Hit-test a logical `960 × 768` mouse position against the Pack Selector tabs/arrows
-    /// on the unified Password screen.
+    /// Hit-test Row 1 (Game / Collection tabs) on the Hi-Res Packs & Passwords screen (`y = 66..98`).
+    pub fn collection_tab_at(&self, fx: f32, fy: f32, hires: bool) -> Option<PackCollection> {
+        if !hires || self.mode != GameMode::PasswordEntry {
+            return None;
+        }
+        let cols = self.available_collections();
+        if cols.len() <= 1 || !(104.0..=856.0).contains(&fx) || !(66.0..=98.0).contains(&fy) {
+            return None;
+        }
+        let count = cols.len();
+        let total_w = 752.0f32;
+        let gap = 8.0f32;
+        let tab_w = (total_w - gap * (count.saturating_sub(1) as f32)) / (count as f32);
+        let rel_x = fx - 104.0;
+        let idx = (rel_x / (tab_w + gap)) as usize;
+        let in_tab = rel_x - (idx as f32) * (tab_w + gap);
+        if idx < count && in_tab <= tab_w {
+            Some(cols[idx])
+        } else {
+            None
+        }
+    }
+
+    /// Hit-test Row 2 (Pack / Chapter tabs within the active collection in Hi-Res, or `◀`/`▶` in BBC Mode).
     pub fn pack_tab_at(&self, fx: f32, fy: f32, hires: bool) -> Option<usize> {
         if self.mode != GameMode::PasswordEntry || self.packs.len() <= 1 {
             return None;
         }
         if hires {
-            // Pack tab bar at y = 104..136, x = 104..856 (in logical 960×768 coords)
-            if !(104.0..=856.0).contains(&fx) || !(104.0..=138.0).contains(&fy) {
+            if !(104.0..=856.0).contains(&fx) || !(106.0..=138.0).contains(&fy) {
                 return None;
             }
-            let count = self.packs.len().min(6);
+            let active_col = self.packs[self.browsing_pack_idx].collection();
+            let sub_packs = self.packs_in_collection(active_col);
+            if sub_packs.len() <= 1 {
+                return None;
+            }
+            let count = sub_packs.len().min(6);
             let total_w = 752.0f32;
             let gap = 8.0f32;
             let tab_w = (total_w - gap * (count.saturating_sub(1) as f32)) / (count as f32);
@@ -1937,12 +1996,12 @@ impl ReptonGame {
             let idx = (rel_x / (tab_w + gap)) as usize;
             let in_tab = rel_x - (idx as f32) * (tab_w + gap);
             if idx < count && in_tab <= tab_w {
-                Some(idx)
+                Some(sub_packs[idx])
             } else {
                 None
             }
         } else {
-            // BBC mode: row 3 (y = 72..96) has ◀ at col 1..4 and ▶ at col 27..31
+            // BBC mode: row 3 (y = 72..96) has ◀ at col 0..4 and ▶ at col 27..31
             if !(72.0..=96.0).contains(&fy) {
                 return None;
             }

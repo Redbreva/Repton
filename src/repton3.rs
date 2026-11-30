@@ -109,12 +109,48 @@ pub struct Repton3Level {
     pub tiles: [u8; R3_MAP_W * R3_MAP_H],
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PackCollection {
+    Repton1,
+    Repton3,
+    AroundTheWorld,
+    LifeOfRepton,
+    ThruTime,
+    Custom,
+}
+
+impl PackCollection {
+    pub fn short_label(self) -> &'static str {
+        match self {
+            PackCollection::Repton1 => "Repton 1",
+            PackCollection::Repton3 => "Repton 3",
+            PackCollection::AroundTheWorld => "Around World",
+            PackCollection::LifeOfRepton => "Life of Repton",
+            PackCollection::ThruTime => "Thru' Time",
+            PackCollection::Custom => "Custom",
+        }
+    }
+
+    pub fn full_name(self) -> &'static str {
+        match self {
+            PackCollection::Repton1 => "Repton 1",
+            PackCollection::Repton3 => "Repton 3",
+            PackCollection::AroundTheWorld => "Around the World",
+            PackCollection::LifeOfRepton => "The Life of Repton",
+            PackCollection::ThruTime => "Repton Thru' Time",
+            PackCollection::Custom => "Custom Pack",
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Repton3Pack {
     /// Stable lowercase slug used for progress persistence (e.g. `"prelude"`).
     pub id: String,
     /// Display name shown in the UI (e.g. `"Prelude"`).
     pub name: String,
+    /// Parent game collection (Repton 3, Around the World, Life of Repton, Thru' Time, Custom).
+    pub collection: PackCollection,
     /// 8 screens (A–H).
     pub levels: Vec<Repton3Level>,
     /// 48 authentic BBC MODE 5 sprites, 128 bytes each (4×4 character cells, 8 bytes/cell).
@@ -143,6 +179,13 @@ impl GamePack {
         }
     }
 
+    pub fn collection(&self) -> PackCollection {
+        match self {
+            GamePack::Repton1 => PackCollection::Repton1,
+            GamePack::Repton3(p) => p.collection,
+        }
+    }
+
     pub fn subtitle(&self) -> &str {
         match self {
             GamePack::Repton1 => "Original 12 Screens (A-L)",
@@ -150,7 +193,12 @@ impl GamePack {
                 "prelude" => "Repton 3 Easy (A-H)",
                 "toccata" => "Repton 3 Medium (A-H)",
                 "finale" => "Repton 3 Hard (A-H)",
-                _ => "Repton 3 Pack (A-H)",
+                _ => match p.collection {
+                    PackCollection::AroundTheWorld => "Around the World in 40 Screens (A-H)",
+                    PackCollection::LifeOfRepton => "The Life of Repton (A-H)",
+                    PackCollection::ThruTime => "Repton Thru' Time (A-H)",
+                    _ => "Repton 3 Pack (A-H)",
+                },
             },
         }
     }
@@ -178,7 +226,12 @@ fn bit_field(v: u8, shift: u8, len: u8) -> u8 {
 
 impl Repton3Pack {
     /// Parse a standard 9,760-byte (`0x2620`) BBC Micro Repton 3 binary pack file.
-    pub fn from_bbc_bytes(id: String, name: String, data: &[u8]) -> Result<Self, String> {
+    pub fn from_bbc_bytes(
+        id: String,
+        name: String,
+        collection: PackCollection,
+        data: &[u8],
+    ) -> Result<Self, String> {
         if data.len() != R3_FILE_SIZE {
             return Err(format!(
                 "Invalid BBC Repton 3 pack size: expected {} bytes, got {}",
@@ -290,6 +343,7 @@ impl Repton3Pack {
         Ok(Self {
             id,
             name,
+            collection,
             levels,
             sprites,
         })
@@ -308,21 +362,39 @@ pub fn user_packs_dir() -> Option<PathBuf> {
     )
 }
 
-/// Load all built-in packs (Repton 1, Prelude, Toccata, Finale) plus any valid
-/// 9,760-byte BBC Repton 3 pack files found in `~/Library/Application Support/BBC Repton/packs/`.
+/// Load all built-in packs (Repton 1, Repton 3, Around the World in 40 Screens,
+/// The Life of Repton, Repton Thru' Time) plus any valid 9,760-byte BBC Repton 3
+/// pack files found in `~/Library/Application Support/BBC Repton/packs/`.
 pub fn load_all_packs() -> Vec<GamePack> {
     let mut packs = vec![GamePack::Repton1];
 
-    const PRELUDE_BYTES: &[u8] = include_bytes!("../assets/repton3/prelude.bbc");
-    const TOCCATA_BYTES: &[u8] = include_bytes!("../assets/repton3/toccata.bbc");
-    const FINALE_BYTES: &[u8] = include_bytes!("../assets/repton3/finale.bbc");
+    let builtins: [(&str, &str, PackCollection, &[u8]); 18] = [
+        // Repton 3 (Original — 24 screens)
+        ("prelude", "Prelude", PackCollection::Repton3, include_bytes!("../assets/repton3/prelude.bbc")),
+        ("toccata", "Toccata", PackCollection::Repton3, include_bytes!("../assets/repton3/toccata.bbc")),
+        ("finale", "Finale", PackCollection::Repton3, include_bytes!("../assets/repton3/finale.bbc")),
+        // Around the World in 40 Screens (40 screens)
+        ("america", "America", PackCollection::AroundTheWorld, include_bytes!("../assets/repton3/america.bbc")),
+        ("arctic", "Arctic", PackCollection::AroundTheWorld, include_bytes!("../assets/repton3/arctic.bbc")),
+        ("orient", "Orient", PackCollection::AroundTheWorld, include_bytes!("../assets/repton3/orient.bbc")),
+        ("oceans", "Oceans", PackCollection::AroundTheWorld, include_bytes!("../assets/repton3/oceans.bbc")),
+        ("africa", "Africa", PackCollection::AroundTheWorld, include_bytes!("../assets/repton3/africa.bbc")),
+        // The Life of Repton (40 screens)
+        ("baby", "Baby", PackCollection::LifeOfRepton, include_bytes!("../assets/repton3/baby.bbc")),
+        ("school", "School", PackCollection::LifeOfRepton, include_bytes!("../assets/repton3/school.bbc")),
+        ("teens", "Teens", PackCollection::LifeOfRepton, include_bytes!("../assets/repton3/teens.bbc")),
+        ("work", "Work", PackCollection::LifeOfRepton, include_bytes!("../assets/repton3/work.bbc")),
+        ("oap", "OAP", PackCollection::LifeOfRepton, include_bytes!("../assets/repton3/oap.bbc")),
+        // Repton Thru' Time (40 screens)
+        ("prehistory", "Prehistory", PackCollection::ThruTime, include_bytes!("../assets/repton3/prehistory.bbc")),
+        ("egypt", "Egypt", PackCollection::ThruTime, include_bytes!("../assets/repton3/egypt.bbc")),
+        ("victoria", "Victoria", PackCollection::ThruTime, include_bytes!("../assets/repton3/victoria.bbc")),
+        ("now", "Now", PackCollection::ThruTime, include_bytes!("../assets/repton3/now.bbc")),
+        ("future", "Future", PackCollection::ThruTime, include_bytes!("../assets/repton3/future.bbc")),
+    ];
 
-    for (id, name, bytes) in [
-        ("prelude", "Prelude", PRELUDE_BYTES),
-        ("toccata", "Toccata", TOCCATA_BYTES),
-        ("finale", "Finale", FINALE_BYTES),
-    ] {
-        if let Ok(pack) = Repton3Pack::from_bbc_bytes(id.to_string(), name.to_string(), bytes) {
+    for (id, name, col, bytes) in builtins {
+        if let Ok(pack) = Repton3Pack::from_bbc_bytes(id.to_string(), name.to_string(), col, bytes) {
             packs.push(GamePack::Repton3(Box::new(pack)));
         }
     }
@@ -364,7 +436,9 @@ pub fn load_all_packs() -> Vec<GamePack> {
                     continue;
                 }
                 let display_name = title_case(stem);
-                if let Ok(pack) = Repton3Pack::from_bbc_bytes(id, display_name, &bytes) {
+                if let Ok(pack) =
+                    Repton3Pack::from_bbc_bytes(id, display_name, PackCollection::Custom, &bytes)
+                {
                     packs.push(GamePack::Repton3(Box::new(pack)));
                 }
             }
@@ -402,11 +476,12 @@ mod tests {
     #[test]
     fn builtin_repton3_packs_decode_cleanly() {
         let packs = load_all_packs();
-        assert!(packs.len() >= 4);
+        assert!(packs.len() >= 19, "Expected 19 built-in packs (156 screens)");
         assert_eq!(packs[0].id(), "repton1");
         assert_eq!(packs[1].id(), "prelude");
-        assert_eq!(packs[2].id(), "toccata");
-        assert_eq!(packs[3].id(), "finale");
+        assert_eq!(packs[4].id(), "america");
+        assert_eq!(packs[9].id(), "baby");
+        assert_eq!(packs[14].id(), "prehistory");
 
         let prelude = packs[1].as_repton3().expect("prelude is Repton 3");
         assert_eq!(prelude.levels.len(), 8);
@@ -417,9 +492,10 @@ mod tests {
         assert_eq!(prelude.levels[2].transporters.len(), 4);
         assert_eq!(prelude.levels[7].password, "TOBACCO");
 
-        // Verify every level in Prelude, Toccata, Finale has a Repton start position
-        for pack in &packs[1..4] {
+        // Verify every level across all 18 built-in Repton 3 packs (144 screens) has a Repton start
+        for pack in &packs[1..19] {
             let r3 = pack.as_repton3().unwrap();
+            assert_eq!(r3.levels.len(), 8);
             for (idx, lvl) in r3.levels.iter().enumerate() {
                 let repton_count = lvl
                     .tiles
