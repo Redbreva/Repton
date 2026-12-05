@@ -67,6 +67,15 @@ def main():
     tile(b, 0, 7, 28, 13)
     tile(b, 0, 13, 28, 15)
     write('r2_corridor', b)
+    # Screen A's bottom row made a trap: Repton at (5,30) on a wall floor, a rock at (4,29) that
+    # drops in front of him as he steps left, and wall at (3,30) so it cannot be pushed.
+    b = bytearray(fresh)
+    place(b, 0, 5, 30)
+    for x in range(12):
+        tile(b, 0, x, 31, 16)
+    tile(b, 0, 3, 30, 16)
+    tile(b, 0, 4, 29, 14)
+    write('r2_stuck', b)
     # Screen A, three left of the transporter at (15,1).
     b = bytearray(fresh)
     place(b, 0, 12, 1)

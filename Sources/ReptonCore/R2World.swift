@@ -135,6 +135,10 @@ public final class Repton2Game {
 
     var rng: UInt32 = 0x1985_2222
 
+    /// Not in v1.0 (added in 2.0): let Repton back out when he is stuck between tiles (see
+    /// stepGameplay). On in the app; the trace turns it off to compare with v1.0.
+    public var backOutWhenStuck = true
+
     /// A fresh world, then the saved one if there is a save, on the status screen.
     public convenience init() {
         self.init(fresh: ())
@@ -549,10 +553,24 @@ public final class Repton2Game {
         } else if vertDir < 0 {
             moveDown()
         }
+        let aligned = (viewX &+ 2) & 3 == 0 && (viewY &+ 2) & 3 == 0
+        var moved = false
         if horizDir < 0 {
-            moveLeft(audio)
+            moved = moveLeft(audio)
         } else if horizDir > 0 {
-            moveRight(audio)
+            moved = moveRight(audio)
+        }
+        // Not in v1.0 (added in 2.0): v1.0 chooses a direction only when Repton is lined up on a
+        // tile, so a rock landing in front of him between tiles left him stuck for good. Now the
+        // opposite key walks him back the way he came, which is always clear.
+        if backOutWhenStuck && !moved && !aligned {
+            if horizDir < 0 && input.right && !input.left {
+                horizDir = 1
+                moveRight(audio)
+            } else if horizDir > 0 && input.left && !input.right {
+                horizDir = -1
+                moveLeft(audio)
+            }
         }
 
         if vertDir != 0 {
@@ -606,19 +624,21 @@ public final class Repton2Game {
         for col in 0 ..< 32 { drawScreenCell(col, 0, viewX &+ UInt8(col), top) }
     }
 
-    private func moveLeft(_ audio: SoundSink) {
+    /// True when Repton moved.
+    @discardableResult
+    private func moveLeft(_ audio: SoundSink) -> Bool {
         let p1x = Int((viewX &+ 13) >> 2), p1y = Int((viewY &+ 14) >> 2)
         let p1 = getObj(p1x, p1y)
         if p1 == R2Obj.rock || p1 == R2Obj.egg {
             let p2x = Int((viewX &+ 9) >> 2)
-            if !R2Obj.isEmpty(getObj(p2x, p1y)) { return }
+            if !R2Obj.isEmpty(getObj(p2x, p1y)) { return false }
             crushMonsterAt(p2x, p1y, audio)
             setObj(p2x, p1y, p1)
             setObj(p1x, p1y, R2Obj.empty)
             drawWorldObject(p1x, p1y)
             drawWorldObject(p2x, p1y)
         } else if !canEnter(p1) {
-            return
+            return false
         }
         screen.blankSprite4x4(14, 14)
         viewX &-= 1
@@ -626,21 +646,24 @@ public final class Repton2Game {
         drawRepton()
         let left = viewX
         for row in 0 ..< 32 { drawScreenCell(0, row, left, viewY &+ UInt8(row)) }
+        return true
     }
 
-    private func moveRight(_ audio: SoundSink) {
+    /// True when Repton moved.
+    @discardableResult
+    private func moveRight(_ audio: SoundSink) -> Bool {
         let p1x = Int((viewX &+ 18) >> 2), p1y = Int((viewY &+ 14) >> 2)
         let p1 = getObj(p1x, p1y)
         if p1 == R2Obj.rock || p1 == R2Obj.egg {
             let p2x = Int((viewX &+ 22) >> 2)
-            if !R2Obj.isEmpty(getObj(p2x, p1y)) { return }
+            if !R2Obj.isEmpty(getObj(p2x, p1y)) { return false }
             crushMonsterAt(p2x, p1y, audio)
             setObj(p2x, p1y, p1)
             setObj(p1x, p1y, R2Obj.empty)
             drawWorldObject(p1x, p1y)
             drawWorldObject(p2x, p1y)
         } else if !canEnter(p1) {
-            return
+            return false
         }
         screen.blankSprite4x4(14, 14)
         viewX &+= 1
@@ -648,6 +671,7 @@ public final class Repton2Game {
         drawRepton()
         let right = viewX &+ 31
         for row in 0 ..< 32 { drawScreenCell(31, row, right, viewY &+ UInt8(row)) }
+        return true
     }
 
     /// Pickups, jigsaw pieces, transporters, the status trigger, skulls and the finish. True when

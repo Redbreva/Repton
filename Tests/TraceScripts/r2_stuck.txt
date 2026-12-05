@@ -1,0 +1,10 @@
+# Repton Two stuck between tiles (r2_stuck.home): Repton walks left, a rock drops into the square
+# in front of him after his first step, and the square beyond is wall. v1.0 leaves him stuck
+# there for good (only ESCAPE gets out); 2.0 lets RIGHT walk him back out. Then UP.
+20 tap SPACE
+20 press LEFT
+100 release LEFT
+110 press RIGHT
+200 release RIGHT
+210 press UP
+260 release UP

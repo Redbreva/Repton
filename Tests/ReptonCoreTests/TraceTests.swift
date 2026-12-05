@@ -34,8 +34,9 @@ final class TraceTests: XCTestCase {
         if let t = tempHome { try? FileManager.default.removeItem(at: t) }
     }
 
+    @discardableResult
     func check(_ name: String, frames: Int, lines expectedLines: Int, hash expectedHash: UInt64,
-               two: Bool = false) throws {
+               two: Bool = false, fixes: Bool = false) throws -> [String] {
         let seed = Self.scripts.appendingPathComponent("\(name).home")
         if FileManager.default.fileExists(atPath: seed.path), let home = tempHome {
             let dest = home.appendingPathComponent("Library/Application Support/\(two ? "Repton Two" : "Repton")")
@@ -44,10 +45,11 @@ final class TraceTests: XCTestCase {
             try FileManager.default.copyItem(at: seed, to: dest)
         }
         let script = try String(contentsOf: Self.scripts.appendingPathComponent("\(name).txt"), encoding: .utf8)
-        let lines = two ? Trace.runReptonTwo(script: script, frames: frames)
+        let lines = two ? Trace.runReptonTwo(script: script, frames: frames, fixes: fixes)
             : Trace.runRepton(script: script, frames: frames)
         XCTAssertEqual(lines.count, expectedLines, "\(name): line count")
         XCTAssertEqual(String(fnvLines(lines), radix: 16), String(expectedHash, radix: 16), "\(name): log hash")
+        return lines
     }
 
     /// Intro, dissolves, the level drawn in, play, the map, the Hi-Res picture and sounds.
@@ -133,5 +135,24 @@ final class TraceTests: XCTestCase {
     /// The status trigger, the finish and end screen, the keys, key strip, saving, controllers.
     func testReptonTwoMenusAndControls() throws {
         try check("r2_ui", frames: 2400, lines: 2565, hash: 0xb0ad1ac2346e75f4, two: true)
+    }
+
+    /// A rock drops in front of Repton between tiles, as v1.0 ran it: he is stuck for good.
+    func testReptonTwoStuckAsV1() throws {
+        try check("r2_stuck", frames: 300, lines: 351, hash: 0xa2393b45b50d8935, two: true)
+    }
+
+    /// The same with 2.0's change: RIGHT walks him back out. These pinned values are the Swift
+    /// log's, since v1.0 cannot do this; the log must match v1.0's up to frame 110 (the first
+    /// frame RIGHT is held), so the change does nothing before he is stuck and asked to back out.
+    func testReptonTwoStuckBacksOut() throws {
+        let fixed = try check("r2_stuck", frames: 300, lines: 351, hash: 0xd8ef01888fcbaa53, two: true, fixes: true)
+        setenv("HOME", tempHome!.path, 1)
+        try? FileManager.default.removeItem(at: tempHome!.appendingPathComponent("Library"))
+        let v1 = try check("r2_stuck", frames: 300, lines: 351, hash: 0xa2393b45b50d8935, two: true)
+        let before110 = { (ls: [String]) in ls.prefix { !$0.hasPrefix("110 ") } }
+        XCTAssertEqual(before110(fixed).count, 129)
+        XCTAssertEqual(Array(before110(fixed)), Array(before110(v1)))
+        XCTAssertNotEqual(fixed[129], v1[129], "Repton should move at frame 110")
     }
 }
