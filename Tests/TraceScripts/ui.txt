@@ -1,0 +1,187 @@
+# Menus and controls, with saved progress (ui.home): sound and music keys, the key strip by mouse
+# and F-keys, the password screen (typing, errors, backspace, paste, arrows, rows and arrows by
+# mouse), playing and leaving, the map, kills to game over, the name entry and table, restart,
+# a PlayStation then an Xbox controller, then the same screens in the Hi-Res picture.
+5 mouse 46 800
+20 tap Q
+30 tap S
+40 tap W
+50 tap D
+60 mouse 362 800
+62 click
+70 click
+80 mouse 441 800
+82 click
+90 click
+95 mouse 125 800
+100 tap P
+110 mouse 480 180
+120 mouse 480 228
+125 mouse 480 276
+130 mouse 480 324
+135 mouse 480 372
+138 mouse off
+140 press DOWN
+145 release DOWN
+150 press DOWN
+155 release DOWN
+157 press UP
+160 release UP
+165 press RIGHT
+170 release RIGHT
+175 press RIGHT
+180 release RIGHT
+185 press LEFT
+190 release LEFT
+195 mouse 144 84
+197 click
+200 mouse 792 84
+202 click
+205 click
+210 tap X
+213 tap Y
+216 tap Z
+219 tap ENTER
+225 tap BACKSPACE
+228 repeat BACKSPACE
+231 tap DELETE
+234 press LSHIFT
+234 tap 1
+237 tap SEMICOLON
+240 release LSHIFT
+241 tap SEMICOLON
+244 tap 2
+247 tap PERIOD
+250 tap COMMA
+253 tap MINUS
+256 tap SLASH
+259 cmd 1
+260 tap A
+261 cmd 0
+262 cmdv   Chameleon
+265 tap ENTER
+268 cmdv Chameleon
+272 tap ENTER
+560 press RIGHT
+600 release RIGHT
+610 tap P
+630 tap ESCAPE
+720 tap M
+760 tap ENTER
+800 tap SPACE
+900 mouse 125 800
+902 click
+950 mouse 46 800
+952 click
+1050 tap ESCAPE
+1150 tap SPACE
+1250 mouse 520 800
+1252 click
+1350 tap SPACE
+1450 tap F7
+1550 tap SPACE
+1650 tap ESCAPE
+1760 press LSHIFT
+1760 tap T
+1761 release LSHIFT
+1764 tap E
+1767 tap S
+1770 tap T
+1773 tap SPACE
+1776 tap N
+1779 tap 9
+1782 tap BACKSPACE
+1785 tap ENTER
+1850 tap SPACE
+1900 tap F8
+1950 tap R
+1960 mouse off
+2000 pad connect ps
+2010 pad south 1
+2012 pad south 0
+2300 pad right 1
+2350 pad right 0
+2400 pad stick 0.9 0
+2450 pad stick 0 0
+2460 pad stick 0 -0.9
+2500 pad stick 0.3 0.3
+2510 pad stick 0 0
+2550 pad north 1
+2552 pad north 0
+2600 pad east 1
+2602 pad east 0
+2650 pad start 1
+2652 pad start 0
+2750 pad lb 1
+2751 pad rb 1
+2753 pad lb 0
+2753 pad rb 0
+2850 pad start 1
+2852 pad start 0
+2900 tap F9
+2950 tap F9
+2960 pad select 1
+2962 pad select 0
+3050 pad south 1
+3052 pad south 0
+3100 pad disconnect
+3110 pad connect xbox
+3120 mouse 46 800
+3150 pad start 1
+3152 pad start 0
+3160 tap P
+3170 pad down 1
+3172 pad down 0
+3180 pad right 1
+3182 pad right 0
+3190 pad east 1
+3192 pad east 0
+3200 pad disconnect
+3210 mouse off
+# Hi-Res picture
+3300 tap F12
+3320 tap P
+3330 mouse 176 82
+3340 mouse 328 82
+3345 click
+3350 mouse 479 122
+3355 click
+3360 mouse 732 122
+3370 mouse 480 268
+3375 mouse 480 305
+3380 mouse 632 82
+3382 click
+3390 mouse 480 82
+3392 click
+3394 mouse 784 82
+3396 click
+3400 mouse 784 122
+3410 tap X
+3413 tap ENTER
+3420 mouse 328 82
+3422 click
+3430 mouse 480 305
+3435 click
+3440 mouse off
+3700 press RIGHT
+3760 release RIGHT
+3800 tap M
+3900 tap SPACE
+4000 cmdf
+4010 tap F10
+4100 tap ESCAPE
+4200 tap SPACE
+4300 tap ESCAPE
+4400 tap SPACE
+4500 tap ESCAPE
+4600 tap SPACE
+4700 tap ESCAPE
+4820 tap J
+4823 tap O
+4826 tap ENTER
+4900 tap SPACE
+5000 tap F12
+5010 tap P
+5020 tap F12
+5030 tap F10
+5040 tap ESCAPE

@@ -1,0 +1,12 @@
+completed=0x0003
+unlocked=0x000F
+pack=prelude|0x0001|0x0003
+pack=america|0x0000|0x0001
+score=500|Alice
+score=400|Bob
+score=300|Carol
+score=200|Dave
+score=100|Eve
+score=50|Frank
+score=20|Grace
+score=0|Heidi

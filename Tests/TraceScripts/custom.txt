@@ -1,0 +1,54 @@
+# The home-made pack (custom.home/packs/my_test-pack.bbc) from screen A to the finished screen:
+# a diamond, key and safe, a transporter, crown/capsule/earth/timebomb, a spirit into a cage,
+# fungus, a hatching egg, and falling rocks. BBC picture for A-D, Hi-Res for E-H.
+10 tap P
+30 press LSHIFT
+30 tap A
+33 tap L
+36 tap P
+39 tap H
+42 tap A
+45 release LSHIFT
+48 tap ENTER
+# A: one diamond
+320 press RIGHT
+360 release RIGHT
+# B: key opens the safe
+440 tap SPACE
+520 press RIGHT
+600 release RIGHT
+# C: transporter, then along row 5
+680 tap SPACE
+760 press RIGHT
+900 release RIGHT
+# D: crown, capsule, earth, diamond, timebomb
+980 tap SPACE
+1060 press RIGHT
+1160 release RIGHT
+# E: Hi-Res; the spirit turns the cage into a diamond while Repton waits
+1230 tap F12
+1240 tap SPACE
+1320 press RIGHT
+1380 release RIGHT
+1500 press DOWN
+1550 release DOWN
+1560 press LEFT
+1620 release LEFT
+# F: fungus grows while Repton waits
+1700 tap SPACE
+1780 tap M
+1840 tap SPACE
+2700 press RIGHT
+2800 release RIGHT
+# G: an egg falls and hatches; the monster catches Repton, who then finishes the screen
+2880 tap SPACE
+3300 press RIGHT
+3340 release RIGHT
+3420 tap SPACE
+# H: rocks fall
+3700 tap SPACE
+3800 press RIGHT
+3840 release RIGHT
+# Finished screen, then back to screen A
+3950 tap SPACE
+4050 tap F12

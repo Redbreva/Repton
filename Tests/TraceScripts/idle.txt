@@ -1,0 +1,5 @@
+# Starts screen A and leaves Repton standing still until the time runs out (frame 12277), with the
+# Hi-Res picture on for the countdown, the death and the return to the status screen.
+20 tap SPACE
+12200 tap F12
+12600 tap SPACE

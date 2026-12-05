@@ -1,0 +1,14 @@
+# Smoke: status screen, start, intro music, walk about on screen A.
+10 tap SPACE
+400 press RIGHT
+460 release RIGHT
+470 press DOWN
+520 release DOWN
+530 press LEFT
+600 release LEFT
+620 tap M
+700 tap SPACE
+900 tap F12
+1000 press RIGHT
+1040 release RIGHT
+1100 tap ENTER
