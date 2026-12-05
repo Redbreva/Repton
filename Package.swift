@@ -18,17 +18,21 @@ let package = Package(
             path: "Sources/ReptonCore",
             linkerSettings: [.linkedFramework("CoreText"), .linkedFramework("CoreGraphics"), .linkedFramework("GameController"), .linkedLibrary("compression")]
         ),
+        .target(
+            name: "ReptonShell",
+            dependencies: ["ReptonCore"],
+            path: "Sources/ReptonShell",
+            linkerSettings: [.linkedFramework("AppKit"), .linkedFramework("AVFoundation"), .linkedFramework("QuartzCore")]
+        ),
         .executableTarget(
             name: "ReptonApp",
-            dependencies: ["ReptonCore"],
-            path: "Sources/ReptonApp",
-            linkerSettings: [.linkedFramework("AppKit"), .linkedFramework("AVFoundation"), .linkedFramework("GameController")]
+            dependencies: ["ReptonCore", "ReptonShell"],
+            path: "Sources/ReptonApp"
         ),
         .executableTarget(
             name: "ReptonTwoApp",
-            dependencies: ["ReptonCore"],
-            path: "Sources/ReptonTwoApp",
-            linkerSettings: [.linkedFramework("AppKit"), .linkedFramework("AVFoundation"), .linkedFramework("GameController")]
+            dependencies: ["ReptonCore", "ReptonShell"],
+            path: "Sources/ReptonTwoApp"
         ),
         .executableTarget(
             name: "ReptonTrace",
