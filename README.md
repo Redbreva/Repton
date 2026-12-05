@@ -80,6 +80,7 @@ On a Mac keyboard you may need to hold `fn` for the function keys, and macOS may
 ```bash
 ./run_tests.sh          # the proof tests (about 5 minutes)
 ./bundle_apps.sh        # ~/Developer/Builds/Repton/Repton.app and Repton Two.app
+./package_release.sh 2.0   # dist/Repton-v2.0-macOS-arm64.dmg and .zip, with both apps
 ```
 
 Everything builds outside iCloud Drive, in `~/Developer/Builds/Repton`. `docs/make_gallery.sh` renders the gallery pictures from the proof scripts with `repton-trace --png`.
