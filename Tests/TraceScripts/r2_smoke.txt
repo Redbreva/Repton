@@ -1,0 +1,20 @@
+# Repton Two: the status screen, play on screen A (walking, digging, the music), the map,
+# the Hi-Res picture, and back.
+20 tap SPACE
+100 press RIGHT
+300 release RIGHT
+310 press DOWN
+420 release DOWN
+430 press LEFT
+600 release LEFT
+620 tap M
+660 tap RIGHT
+680 tap LEFT
+700 tap SPACE
+760 tap F12
+800 press RIGHT
+900 release RIGHT
+920 tap M
+980 tap SPACE
+1020 tap ENTER
+1100 tap F12

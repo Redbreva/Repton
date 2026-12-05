@@ -1,0 +1,22 @@
+# Repton Two transporter (r2_transport.home): walk right into it, look round the new screen, the
+# map through the screens seen, then a death that brings Repton back where the transporter left
+# him.
+20 tap SPACE
+40 press RIGHT
+120 release RIGHT
+200 press DOWN
+260 release DOWN
+270 press LEFT
+330 release LEFT
+340 press UP
+400 release UP
+420 tap M
+440 tap RIGHT
+460 tap RIGHT
+480 tap LEFT
+500 tap ENTER
+520 tap M
+540 tap M
+560 tap ESCAPE
+700 tap SPACE
+800 tap ENTER

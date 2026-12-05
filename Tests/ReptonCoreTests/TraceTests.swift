@@ -4,7 +4,8 @@
 // script. The pinned values come from the Rust logs, never from the Swift ones.
 //
 // Each run gets a fresh, empty HOME, so no real saves are read or written. A script with a
-// <name>.home folder has it copied in as the saved files ("Repton" here, "BBC Repton" for v1.0).
+// <name>.home folder has it copied in as the saved files ("Repton" or "Repton Two" here, "BBC
+// Repton" or "BBC Repton 2" for v1.0).
 
 import Foundation
 import XCTest
@@ -33,16 +34,18 @@ final class TraceTests: XCTestCase {
         if let t = tempHome { try? FileManager.default.removeItem(at: t) }
     }
 
-    func check(_ name: String, frames: Int, lines expectedLines: Int, hash expectedHash: UInt64) throws {
+    func check(_ name: String, frames: Int, lines expectedLines: Int, hash expectedHash: UInt64,
+               two: Bool = false) throws {
         let seed = Self.scripts.appendingPathComponent("\(name).home")
         if FileManager.default.fileExists(atPath: seed.path), let home = tempHome {
-            let dest = home.appendingPathComponent("Library/Application Support/Repton")
+            let dest = home.appendingPathComponent("Library/Application Support/\(two ? "Repton Two" : "Repton")")
             try FileManager.default.createDirectory(at: dest.deletingLastPathComponent(),
                                                     withIntermediateDirectories: true)
             try FileManager.default.copyItem(at: seed, to: dest)
         }
         let script = try String(contentsOf: Self.scripts.appendingPathComponent("\(name).txt"), encoding: .utf8)
-        let lines = Trace.runRepton(script: script, frames: frames)
+        let lines = two ? Trace.runReptonTwo(script: script, frames: frames)
+            : Trace.runRepton(script: script, frames: frames)
         XCTAssertEqual(lines.count, expectedLines, "\(name): line count")
         XCTAssertEqual(String(fnvLines(lines), radix: 16), String(expectedHash, radix: 16), "\(name): log hash")
     }
@@ -77,5 +80,58 @@ final class TraceTests: XCTestCase {
     /// Standing still until the time runs out, with the Hi-Res picture on for the end.
     func testReptonOutOfTime() throws {
         try check("idle", frames: 12700, lines: 15959, hash: 0x2acdd47f6e8e8d3a)
+    }
+
+    // MARK: - Repton Two
+
+    /// Play on screen A, the map through the screens, the Hi-Res picture.
+    func testReptonTwoSmoke() throws {
+        try check("r2_smoke", frames: 1200, lines: 1355, hash: 0xa9281eaaba85dfe0, two: true)
+    }
+
+    /// Random walks (gen_r2.py): screen A in a new world, then saved worlds on B, D, G, H and P,
+    /// with rocks, eggs, monsters, spirits, cages, meteors, deaths, the map and Hi-Res spells.
+    func testReptonTwoWalkA() throws {
+        try check("r2_walk_a", frames: 15000, lines: 17196, hash: 0x6e593e2dae56bacc, two: true)
+    }
+
+    func testReptonTwoWalkB() throws {
+        try check("r2_walk_b", frames: 12000, lines: 13783, hash: 0x6a42b38d3df76007, two: true)
+    }
+
+    func testReptonTwoWalkD() throws {
+        try check("r2_walk_d", frames: 12000, lines: 13840, hash: 0x2e266cf1730b70e0, two: true)
+    }
+
+    func testReptonTwoWalkG() throws {
+        try check("r2_walk_g", frames: 12000, lines: 13862, hash: 0xcfff249dc33c13ce, two: true)
+    }
+
+    func testReptonTwoWalkH() throws {
+        try check("r2_walk_h", frames: 12000, lines: 13724, hash: 0xab157b24e8470872, two: true)
+    }
+
+    func testReptonTwoWalkP() throws {
+        try check("r2_walk_p", frames: 12000, lines: 13519, hash: 0x87d8ec8c8e7a6c0d, two: true)
+    }
+
+    /// Earth, a diamond, a key and safe, a jigsaw piece, an egg hatching, a monster crushed.
+    func testReptonTwoCorridor() throws {
+        try check("r2_corridor", frames: 700, lines: 783, hash: 0xae10e98332b133ba, two: true)
+    }
+
+    /// A transporter to another screen, the map through the screens seen, a death there.
+    func testReptonTwoTransporter() throws {
+        try check("r2_transport", frames: 900, lines: 992, hash: 0x8d0a20327ff99b54, two: true)
+    }
+
+    /// The last life lost, so a new world; restart by F8 and R.
+    func testReptonTwoGameOver() throws {
+        try check("r2_gameover", frames: 450, lines: 496, hash: 0xa893bb9c614ef98f, two: true)
+    }
+
+    /// The status trigger, the finish and end screen, the keys, key strip, saving, controllers.
+    func testReptonTwoMenusAndControls() throws {
+        try check("r2_ui", frames: 2400, lines: 2565, hash: 0xb0ad1ac2346e75f4, two: true)
     }
 }

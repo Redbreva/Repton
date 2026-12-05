@@ -14,6 +14,7 @@ AssetStore.root = URL(fileURLWithPath: args.count > 4 ? args[4] : "assets")
 let lines: [String]
 switch args[1] {
 case "repton": lines = Trace.runRepton(script: script, frames: frames)
+case "repton2": lines = Trace.runReptonTwo(script: script, frames: frames)
 default:
     FileHandle.standardError.write(Data("unknown game \(args[1])\n".utf8))
     exit(2)

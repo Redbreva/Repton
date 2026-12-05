@@ -1,0 +1,97 @@
+# Repton Two menus and controls (r2_ui.home): the status trigger, a kill straight after SPACE,
+# the finish and the end screen in both pictures, a new world, then the sound and music keys,
+# the key strip by mouse and F-key, saving with F4 and P, a PlayStation then an Xbox controller,
+# full screen, and the Hi-Res status screen and map.
+20 tap SPACE
+40 press LEFT
+80 release LEFT
+120 tap SPACE
+121 tap ESCAPE
+250 tap SPACE
+270 press LEFT
+330 release LEFT
+400 tap F12
+460 tap F12
+520 tap SPACE
+560 tap Q
+570 tap S
+580 tap W
+590 tap D
+600 mouse 362 800
+602 click
+610 click
+620 mouse 441 800
+622 click
+630 click
+640 mouse 283 800
+642 click
+660 tap P
+700 mouse 204 800
+702 click
+720 mouse 46 800
+722 click
+760 mouse 125 800
+762 click
+800 mouse 204 800
+802 click
+820 mouse 204 800
+822 click
+840 mouse 520 800
+842 click
+900 mouse 599 800
+902 click
+940 tap F1
+960 tap F3
+980 tap F3
+1000 tap F2
+1010 tap F5
+1020 tap F5
+1030 tap F6
+1040 tap F6
+1050 tap F7
+1100 mouse off
+1110 pad connect ps
+1120 pad south 1
+1122 pad south 0
+1140 pad right 1
+1180 pad right 0
+1200 pad stick -0.9 0
+1240 pad stick 0 0
+1250 pad north 1
+1252 pad north 0
+1300 pad east 1
+1302 pad east 0
+1350 pad start 1
+1352 pad start 0
+1400 pad select 1
+1402 pad select 0
+1450 pad south 1
+1452 pad south 0
+1500 pad lb 1
+1501 pad rb 1
+1503 pad lb 0
+1503 pad rb 0
+1560 tap F9
+1580 tap F9
+1600 pad disconnect
+1610 pad connect xbox
+1620 mouse 757 800
+1640 pad start 1
+1642 pad start 0
+1700 pad disconnect
+1710 mouse off
+1720 cmdf
+1730 tap F10
+1740 tap F10
+1800 tap F12
+1820 tap F4
+1900 tap M
+1920 tap RIGHT
+1940 tap LEFT
+1960 tap ENTER
+2000 tap SPACE
+2040 press DOWN
+2100 release DOWN
+2120 tap F7
+2300 tap SPACE
+2320 tap F12

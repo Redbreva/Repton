@@ -231,4 +231,55 @@ public enum Trace {
         }
         return lines
     }
+
+    /// Run Repton Two for `frames` frames. HOME must point at an empty folder.
+    public static func runReptonTwo(script text: String, frames: Int) -> [String] {
+        let script = TraceScript(text)
+        let state = ScriptState()
+        let sink = TraceSink()
+        let host = TraceHost()
+        host.state = state
+        let pad = Pad(reader: { [unowned state] in state.pad })
+        let drv = ReptonTwoDriver(audio: sink, pad: pad, host: host)
+        let synth = BbcSoundState(sampleRate: 48_000)
+        var synthHires = false
+        var lines: [String] = []
+        var samples = [UInt32](repeating: 0, count: 960 * 2)
+        for f in 0 ..< frames {
+            let inp = state.input(script, f)
+            sink.events = []
+            sink.hiresCalls = []
+            drv.frame(inp)
+            for h in sink.hiresCalls {
+                synthHires = h
+                lines.append("\(f) hires \(h ? 1 : 0)")
+            }
+            for ev in sink.events { lines.append("\(f) snd \(describe(ev))") }
+            synth.setHires(synthHires)
+            for ev in sink.events { synth.handleEvent(ev) }
+            for i in 0 ..< 960 {
+                let (l, r) = synth.nextStereoSample(48_000.0)
+                samples[i * 2] = l.bitPattern
+                samples[i * 2 + 1] = r.bitPattern
+            }
+            let g = drv.game
+            let c = g.counters
+            let fb = drv.showingHiRes ? fnvWords(drv.fbHi, HIRES_W * HIRES_H) : fnvWords(drv.fbLo, WIN_W * WIN_H)
+            lines.append("\(f) \(describe(g.mode)) C\(g.currentScreen) S\(g.score) H\(g.hiScore) V\(g.lives) "
+                + "X\(g.viewX) Y\(g.viewY) R\(g.reptonSprite) "
+                + "K\(c.diamonds),\(c.earth),\(c.monsters),\(c.puzzlePieces),\(c.transporters) F\(g.saveFlash) "
+                + "fb=\(hex64(fb)) a=\(hex64(fnvWords(samples, 1920)))")
+        }
+        return lines
+    }
+}
+
+func describe(_ m: R2Mode) -> String {
+    switch m {
+    case .status: return "Status"
+    case .playing: return "Playing"
+    case let .dying(s, w): return "Dying:\(s):\(w)"
+    case let .miniMap(p): return "MiniMap:\(p)"
+    case .completed: return "Completed"
+    }
 }

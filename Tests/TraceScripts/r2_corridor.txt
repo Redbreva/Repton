@@ -1,0 +1,12 @@
+# Repton Two corridor (r2_corridor.home): earth, a diamond, a key opening a safe, a jigsaw piece,
+# an egg hatching a monster, a rock pushed onto it, then RETURN (which saves), the map in Hi-Res.
+20 tap SPACE
+60 press RIGHT
+400 release RIGHT
+420 tap ENTER
+480 tap F12
+500 tap M
+540 tap LEFT
+560 tap RIGHT
+600 tap SPACE
+640 tap F12

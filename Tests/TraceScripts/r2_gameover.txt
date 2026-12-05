@@ -1,0 +1,10 @@
+# Repton Two's last life (r2_gameover.home): killed, so the world starts again with the
+# high score kept; then the key strip's restart (F8) and R.
+20 tap SPACE
+80 tap ESCAPE
+200 tap SPACE
+240 press RIGHT
+300 release RIGHT
+320 tap F8
+360 tap SPACE
+400 tap R
