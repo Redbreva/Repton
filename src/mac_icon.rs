@@ -2,7 +2,7 @@
 //!
 //! When launched directly from the terminal (`./target/release/bbc_repton` or `cargo run`),
 //! applies the embedded 256×256 `AppIcon_256.png` so the custom Repton icon appears in the Dock.
-//! When launched from `BBC Repton.app`, macOS already loads the full multi-resolution `AppIcon.icns`.
+//! When launched from `Repton.app`, macOS already loads the full multi-resolution `AppIcon.icns`.
 
 #![cfg(target_os = "macos")]
 

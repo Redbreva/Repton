@@ -39,7 +39,7 @@ const F_KEYS: [Key; 12] = [
 
 fn main() {
     let mut window = Window::new(
-        "REPTON 2 — Superior Software (1985 BBC Micro)",
+        "Repton Two",
         WIN_W,
         WIN_H,
         WindowOptions {

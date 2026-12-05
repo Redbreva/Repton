@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 cargo build --release --offline --bin bbc_repton2
 
-NAME="BBC Repton 2.app"
+NAME="Repton Two.app"
 VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
 WORK="$(mktemp -d)"
 APP="$WORK/$NAME"
@@ -36,7 +36,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <plist version="1.0">
 <dict>
     <key>CFBundleDisplayName</key>
-    <string>Repton 2</string>
+    <string>Repton Two</string>
     <key>CFBundleExecutable</key>
     <string>bbc_repton2</string>
     <key>CFBundleIconFile</key>
@@ -44,7 +44,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleIdentifier</key>
     <string>uk.co.superiorsoftware.repton2</string>
     <key>CFBundleName</key>
-    <string>Repton 2</string>
+    <string>Repton Two</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
