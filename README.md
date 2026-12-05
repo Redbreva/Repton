@@ -1,102 +1,110 @@
-# Repton Collection — Repton & Repton Two (Native Rust Edition)
+# Repton and Repton Two (macOS Native Edition) — v2.0
 
-Two standalone, native Rust macOS conversions of **Superior Software's BBC Micro Repton trilogy** (1985–1986), sharing a common BBC Micro MODE 5 video, SN76489 + Hi-Res polyphonic audio, controller, and macOS window library (`src/lib.rs`):
+Mac versions of **Superior Software's *Repton*, *Repton 2* and *Repton 3*** (1985–1986) for the BBC Micro, built in Swift with **AppKit** and **AVFoundation**. They use no third-party code and download nothing.
 
-| App | Games Included | Download (macOS Apple Silicon — v0.7) |
+There are two apps in one download:
+
+| App | Games |
+|---|---|
+| **Repton** | *Repton* (12 screens, A–L) and *Repton 3*: Prelude, Toccata and Finale, the 15 screen sets of *Around the World*, *The Life of Repton* and *Repton Thru' Time*, and any BBC Repton 3 pack you add |
+| **Repton Two** | *Repton 2*: one world of 16 linked screens (A–P), with transporters, jigsaw pieces and a saved world |
+
+Dig through earth, collect every diamond and keep out from under the falling rocks. Monsters hatch from eggs and chase you, spirits follow the walls, and in Repton Two the whole world has to be cleared before the jigsaw on screen A is finished.
+
+Play with the **BBC Micro picture and sound**, or switch at any time to a **Hi-Res picture** with drawn art and softer, modern sounds (`F12`).
+
+## Gallery
+
+| Repton status screen (BBC) | Repton, screen A (BBC) | The map (BBC) |
 |---|---|---|
-| **Repton** (`Repton.app`) | **Repton 1** (12 screens A–L) + **Repton 3** (**Prelude**, **Toccata**, **Finale** + custom BBC packs) | [Download `BBC_Repton_Plus_v0.7_macOS_AppleSilicon.zip`](https://github.com/Redbreva/Repton/releases/download/v0.7/BBC_Repton_Plus_v0.7_macOS_AppleSilicon.zip) |
-| **Repton Two** (`Repton Two.app`) | **Repton 2** (Standalone 16-screen persistent RPG world, Screens A–P) | [Download `BBC_Repton_2_v0.7_macOS_AppleSilicon.zip`](https://github.com/Redbreva/Repton/releases/download/v0.7/BBC_Repton_2_v0.7_macOS_AppleSilicon.zip) |
+| ![BBC status screen](docs/01_bbc_status.png) | ![Repton screen A](docs/02_bbc_repton1.png) | ![BBC map](docs/03_bbc_map.png) |
 
-*(Or browse all releases on the [GitHub Releases](https://github.com/Redbreva/Repton/releases/tag/v0.7) page.)*
+| Status screen (Hi-Res) | Repton 3: Prelude (Hi-Res) | Games, Packs and Level Select |
+|---|---|---|
+| ![Hi-Res status screen](docs/04_hires_status.png) | ![Prelude](docs/05_hires_prelude.png) | ![Level select](docs/06_hires_level_select.png) |
 
----
+| Repton 3: Toccata (Hi-Res) | The map (Hi-Res) | Passwords (BBC) |
+|---|---|---|
+| ![Toccata](docs/07_hires_toccata.png) | ![Hi-Res map](docs/08_hires_map.png) | ![BBC passwords](docs/09_bbc_passwords.png) |
 
-## App 1: Repton (Repton 1 & Repton 3)
+| Repton Two status screen (BBC) | Repton Two, screen A (BBC) | The world map (BBC) |
+|---|---|---|
+| ![Repton Two status](docs/11_r2_bbc_status.png) | ![Repton Two screen A](docs/17_r2_bbc_playing.png) | ![Repton Two BBC map](docs/13_r2_bbc_map.png) |
 
-![Repton Banner](assets/screens/repton_logo.png)
+| Repton Two status screen (Hi-Res) | Repton Two, screen A (Hi-Res) | The world map (Hi-Res) |
+|---|---|---|
+| ![Repton Two Hi-Res status](docs/16_r2_hires_status.png) | ![Repton Two Hi-Res](docs/14_r2_hires_playing.png) | ![Repton Two Hi-Res map](docs/15_r2_hires_map.png) |
 
-- **Classic Repton 1 (12 Screens, A–L)**: Byte-faithful 5-bit map decompression, rock/egg falling & rolling physics, egg hatching & chasing monsters, keys & safes, 6000 countdown timer, mini-maps, and authentic BBC Micro MODE 5 graphics & SN76489 sound.
-- **Full Repton 3 Screens & Gameplay (Prelude, Toccata & Finale + Custom Packs)**:
-  - **24 Built-in Repton 3 Screens**: **Prelude** (Easy), **Toccata** (Medium), and **Finale** (Hard), packaged as authentic 9,760-byte (`0x2620`) BBC Micro Repton 3 pack files in `assets/repton3/`.
-  - **External BBC Repton 3 Pack Loader**: Drop any additional 9,760-byte BBC Micro Repton 3 binary pack file (such as *Around the World*, *The Life of Repton*, *Repton Thru' Time*, or custom editor packs) into `~/Library/Application Support/BBC Repton/packs/` and it appears automatically in the Pack Selector.
-  - **All Repton 3 Mechanics**: Timebomb win condition, left-hand wall-following **Spirits** & **Cages** (Spirit + Cage → Diamond), cellular-automaton **Fungus**, paired **Transporters**, stationary lethal **Skulls**, bonus **Crowns** (+500 pts), **Time Capsules** (timer reset), decorative walls, and per-level 4-colour BBC palettes & custom 16×32 MODE 5 sprites.
-- **Unified Packs, Passwords & Level Select (`P` / `F4`)**: Switch between **Repton 1**, **Prelude**, **Toccata**, **Finale**, and custom packs with clickable pack tabs (or `Left`/`Right` arrows), launch any unlocked screen with its Play (`▶`) button, or type/paste (`Cmd+V`) any password across all packs. Progress is saved independently per pack to `~/Library/Application Support/BBC Repton/progress.txt`.
+| A pack finished (Hi-Res) | Repton 2 finished (BBC) |
+|---|---|
+| ![Pack finished](docs/10_hires_finished.png) | ![Repton 2 finished](docs/12_r2_bbc_finished.png) |
 
-![Repton 4× Hi-Res Gameplay](assets/screenshots/hires_mode.jpg)
+## Downloads
 
-![Repton Hi-Res Packs & Passwords Screen](assets/screenshots/hires_passwords.png)
+| Release | What | Files |
+|---|---|---|
+| **v2.0** | Native Swift apps (this code): Repton.app and Repton Two.app | `Repton-v2.0-macOS-arm64.dmg` / `.zip` |
+| **v1.0** | The earlier Rust apps, under the same names | `Repton-v1.0-Rust-macOS-arm64.zip` |
 
----
+Both are on the [Releases](../../releases) page. The apps need a Mac with Apple silicon and macOS 14 or later. They are ad hoc signed, not notarised: the first time, right-click each app and choose **Open** (or allow it in **System Settings › Privacy & Security**).
 
-## App 2: Repton Two (Repton 2, the 16-Screen World Quest)
+A full illustrated guide is in [`Repton_UserGuide.docx`](Repton_UserGuide.docx), and every control is in [`CONTROLS.md`](CONTROLS.md).
 
-![Repton 2 Banner](assets/screens/repton2_logo.png)
+## What's New in v2.0
 
-Because Repton 2 behaves like an interconnected RPG world where every change persists across rooms, it ships as its own dedicated standalone macOS app (`Repton Two.app` / binary `bbc_repton2`) with a custom yellow-brick & translucent pink **`2`** app icon:
+- **Native Swift apps**: two small apps with no Rust runtime, in one download. The picture keeps its shape as the window is resized (`F10` or `Cmd+F` for full screen).
+- **Proven against v1.0**: for 129,100 scripted frames (48,150 of Repton and 80,950 of Repton Two, in 18 scripts) the Swift and Rust versions give identical logs: the game's state, every picture, every sound and the sound output, frame by frame. The scripts cover both pictures, all the menus, the password screen, a custom pack, the key strip and mouse, both kinds of controller, long random walks through Repton 1, Repton 3 and Repton 2, deaths, game overs and finishing.
+- **Repton Two no longer gets stuck between tiles**: in v1.0, if Repton walked sideways into something that stopped him halfway across a tile, no key could move him again (only `Esc` got him out, at the cost of a life). Now pressing the opposite direction backs him out. This is the one deliberate change to how the games play.
+- **New save folders**: saves now go in `~/Library/Application Support/Repton` and `…/Repton Two`. The first time each app starts, it copies your v1.0 saves across from `BBC Repton` and `BBC Repton 2` (if the new folder is empty). The old folders are left as they were.
 
-- **Persistent 16-Screen World Engine (Screens A–P)**: Holds all 16 interconnected 32×32 screens live in memory simultaneously so every dug earth tile, pushed boulder, unlocked safe, hatched monster, and used transporter stays changed as you teleport between rooms.
-- **Authentic BBC Micro Repton 2 Data**: Decodes all 16 screens, 64 cross-screen transporters, 42 jigsaw puzzle pieces, per-screen palettes, rock-rolling curvedness, 4×8 MODE 5 subtile graphics, playing sprites, and 2-channel BBC Repton 2 music directly from `assets/repton2/repton2.bin`.
-- **Global Objectives, Puzzle Assembly & Guardian Skulls**: Tracks remaining Diamonds, Earth, Monsters, Puzzle Pieces, and Transporters across all 16 screens simultaneously. Collected puzzle pieces dynamically assemble `"REPTON 2 IS ENDED"` on Screen A; clearing each global objective unlocks its Guardian Skull pair on Screen A; includes the Screen A outdoor meteor shower, Status Trigger, and Starport Finish.
-- **Full World Save / Load & 16-Screen World Map**: Auto-saves your entire 16-screen world state to `~/Library/Application Support/BBC Repton 2/savegame.bin` (and on `F4`). Press `M` / `F3` for Hi-Res sprite or BBC Mode 5 Map Views, with `←`/`→` to inspect any visited screen and Screen A's 12×7 Puzzle Assembly Area outlined.
+## Key Features
 
----
-
-## Shared Features (Both Apps)
-
-- **4× Hi-Res Mode (`F12`)**: Live-toggleable **2× Retina (`1920 × 1664`)** Hi-Res mode with `128×128` individual 3D/painted sprites, matching notched plaque title banners, and native macOS CoreText typography (`Avenir Next`).
-- **Dual Audio Engines**: Authentic real-time 4-channel BBC SN76489 + MOS `SOUND`/`ENVELOPE` synthesis in BBC mode, switching seamlessly to a stereo 28-voice polyphonic warm synth + damped reverb in Hi-Res mode (`F12`).
-- **Resizable Window, Full Screen (`F10` / `Cmd+F`) & Controller Support (`F9`)**: Aspect-ratio-locked resizing (`960:832`), clickable 12-key Function Key Strip (`F1`–`F12`) with dynamic Xbox and colour-coded PlayStation glyphs, and Bluetooth/USB support for Xbox & PS5 DualSense / PS4 DualShock controllers.
-
-## Build from Source
-
-```bash
-# Run Repton (Repton 1 & Repton 3)
-cargo run --release
-
-# Run Repton Two (Repton 2, the 16-Screen World Quest)
-cargo run --release --bin bbc_repton2
-```
-
-Or build both standalone macOS app bundles:
-
-```bash
-./bundle_app.sh && open "Repton.app"
-./bundle_repton2.sh && open "Repton Two.app"
-```
+- **Two pictures and two sound sets (`F12`)**: the BBC Micro's MODE 5 screen and sound chip, or a Hi-Res picture (1920 × 1664) with drawn sprites and title art and modern sounds.
+- **Repton 1 and 18 Repton 3 packs in one app**: choose any game, pack and unlocked screen on the **Games, Packs and Level Select** screen (`P` or `F4`), by clicking or with the arrow keys, or type a password. Progress is saved for each pack.
+- **Your own packs**: put any BBC Repton 3 screen file (9,760 bytes) in `~/Library/Application Support/Repton/packs/` and it appears under **Custom**.
+- **Repton Two's world is saved**: when you go to the status screen, use a transporter or press `F4` (in play or on the status screen), the whole world is saved, every screen just as you left it. The map (`M`) shows any screen you have visited.
+- **Controllers**: Xbox and PlayStation controllers work (`F9` switches between controller and keyboard), and the key strip shows the right buttons for each.
+- **Function keys**: every function key also has a button on the strip under the picture, which can be clicked.
 
 ## Controls
 
-| Action | Authentic BBC Key | Modern / Strip Key |
-|---|---|---|
-| Move Up | `:` (or `;`) | `↑` |
-| Move Down | `/` | `↓` |
-| Move Left | `Z` | `←` |
-| Move Right | `X` | `→` |
-| Play / Resume | `SPACE` | `F1` |
-| Pause / Status Screen | `RETURN` | `F2` |
-| Mini-Map (`←`/`→` to browse visited screens in Repton 2) | `M` | `F3` |
-| Packs & Passwords (`Repton`) / Save World (`Repton Two`) | `P` | `F4` |
-| Sound On / Off | `S` / `Q` | `F5` (toggle) |
-| Music On / Off | `D` / `W` | `F6` (toggle) |
-| Kill Repton (if trapped) | `ESCAPE` | `F7` *(in-game only)* |
-| Restart Game / New World | `R` | `F8` |
-| Controller / Keyboard Toggle | — | `F9` *(Xbox & PS5 DualSense / DualShock)* |
-| Full Screen / Window Toggle | — | `F10` / `Cmd+F` |
-| Hi-Res / BBC View Toggle | — | `F12` *(switches graphics & audio)* |
+- **Move**: arrow keys, or the BBC keys `Z` (left), `X` (right), `;` (up) and `/` (down)
+- **Game**: `Space` play · `Enter` status screen · `M` map · `Esc` lose a life (if you are trapped) · `S` / `Q` sound on / off · `D` / `W` music on / off · `R` restart
+- **Repton**: `P` passwords and level select · **Repton Two**: `P` (on the status screen) or `F4` saves the world
+- **Function keys** (`F1`–`F12`, or click the strip under the picture): play · status · map · passwords or save · sound · music · lose a life · restart · controller · full screen · (unused) · BBC / Hi-Res
 
-### Controller Controls (Xbox & PS5 DualSense / PS4 DualShock)
+On a Mac keyboard you may need to hold `fn` for the function keys, and macOS may use some of them itself; the strip's buttons always work.
 
-Supports both Bluetooth (via macOS `GameController.framework`) and USB (`gilrs`). Toggle anytime with **`F9`**:
-- **D-Pad / Left Stick**: Move Repton *(and navigate Packs/Levels on `F4`)*
-- **A / Cross**: Play / Resume / Close Map / Launch Level (`SPACE`)
-- **B / Circle**: Status / Pause / Back (`RETURN` / `ESC`)
-- **Y / Triangle**: Toggle Mini-Map
-- **LB + RB / L1 + R1**: Kill Repton (`ESCAPE`) — press both shoulder buttons together
+## Building from Source
 
-## Credits & Data Sources
+```bash
+./run_tests.sh          # the proof tests (about 5 minutes)
+./bundle_apps.sh        # ~/Developer/Builds/Repton/Repton.app and Repton Two.app
+```
 
-- **Original Games**: *Repton* (1985), *Repton 2* (1985), and *Repton 3* (1986) by **Tim Tyler** & **Matthew Atkinson**, published by **Superior Software** for the BBC Micro.
-- **Repton 1 Disassembly**: Built from the documented 6502 disassembly at [ajgbarnes/bbc-micro-repton](https://github.com/ajgbarnes/bbc-micro-repton).
-- **Repton 2 Disassembly & Binary Data**: Built from the authentic BBC Micro disassembly and binary image at [gfoot/repton2disassembly](https://github.com/gfoot/repton2disassembly).
-- **Repton 2 & 3 Format Documentation**: [Decoding Repton](https://www.reptonresourcepage.co.uk/Downloads/Items/DecodingRepton.pdf) and the [Repton Resource Page](https://www.reptonresourcepage.co.uk/) by **Gerald J. Holdsworth**.
-- **Repton 3 Level Packs & Mechanics Reference**: [KRepton](https://github.com/martenjj/krepton) by **Jonathan Marten** and **Sandro Sigala** (GPL-2.0) — used as reference for BBC Repton 3 pack decoding (`ImporterBBC`), Repton 3 edge-case tick rules, and the **Prelude**, **Toccata**, and **Finale** screen datasets.
+Everything builds outside iCloud Drive, in `~/Developer/Builds/Repton`. `docs/make_gallery.sh` renders the gallery pictures from the proof scripts with `repton-trace --png`.
+
+## Project Structure
+
+- [`Sources/ReptonCore/`](Sources/ReptonCore/): both games, with no window or sound code
+  - `Game.swift`, `GameR3.swift`, `Repton3.swift`: Repton 1, the Repton 3 packs and their rules, the menus and passwords
+  - `R2Data.swift`, `R2World.swift`: Repton 2's data and its 16-screen world
+  - `Video.swift`, `HiRes.swift`, `R2HiRes.swift`, `MacFont.swift`: the BBC and Hi-Res pictures
+  - `Audio.swift`, `Soundscape.swift`: the BBC sound chip and the Hi-Res sounds
+  - `Driver.swift`, `R2Driver.swift`, `KeyStrip.swift`, `Pad.swift`: one frame of each game, the function-key strip and controllers
+  - `Progress.swift`, `SaveLocation.swift`: saved progress, the save folders and copying v1.0's saves across
+  - `Trace.swift`: the proof log and the key-script player
+- [`Sources/ReptonShell/`](Sources/ReptonShell/): the Mac app shared by both games (window, drawing, sound, keys, mouse)
+- [`Sources/ReptonApp/`](Sources/ReptonApp/), [`Sources/ReptonTwoApp/`](Sources/ReptonTwoApp/): the two apps
+- [`Sources/ReptonTrace/`](Sources/ReptonTrace/): `repton-trace`, which prints the proof log
+- [`Tests/`](Tests/): the proof tests and their key scripts, with the v1.0 Rust results pinned
+- [`assets/`](assets/): the original games' data, the Repton 3 packs, the Hi-Res art and the app icons
+- [`docs/`](docs/): the gallery; [`docs/guide/`](docs/guide/): the guide's source. Edit `Repton_UserGuide.md` and run `build_guide.py` (it needs `wordcraft-cli`); don't edit the .docx, as a rebuild replaces it.
+
+## Credits
+
+- **Original games**: *Repton* (1985), *Repton 2* (1985) and *Repton 3* (1986) by **Tim Tyler** and **Matthew Atkinson**, published by **Superior Software** for the BBC Micro.
+- **Repton 1**: the documented disassembly at [ajgbarnes/bbc-micro-repton](https://github.com/ajgbarnes/bbc-micro-repton).
+- **Repton 2**: the disassembly and data at [gfoot/repton2disassembly](https://github.com/gfoot/repton2disassembly).
+- **Repton 2 and 3 file formats**: [Decoding Repton](https://www.reptonresourcepage.co.uk/Downloads/Items/DecodingRepton.pdf) and the [Repton Resource Page](https://www.reptonresourcepage.co.uk/) by **Gerald J. Holdsworth**.
+- **Repton 3 packs and rules**: [KRepton](https://github.com/martenjj/krepton) by **Jonathan Marten** and **Sandro Sigala** (GPL-2.0), used as a reference for reading BBC Repton 3 packs and for Repton 3's rules.

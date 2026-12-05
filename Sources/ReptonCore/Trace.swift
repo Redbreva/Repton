@@ -193,7 +193,9 @@ final class TraceHost: DriverHost {
 
 public enum Trace {
     /// Run Repton for `frames` frames. HOME must point at an empty folder.
-    public static func runRepton(script text: String, frames: Int) -> [String] {
+    /// `onFrame`, if given, is handed each frame's number, picture, width and height after it is drawn.
+    public static func runRepton(script text: String, frames: Int,
+                                 onFrame: ((Int, [UInt32], Int, Int) -> Void)? = nil) -> [String] {
         let script = TraceScript(text)
         let state = ScriptState()
         let sink = TraceSink()
@@ -224,6 +226,9 @@ public enum Trace {
             }
             let g = drv.game
             let fb = drv.showingHiRes ? fnvWords(drv.fbHi, HIRES_W * HIRES_H) : fnvWords(drv.fbLo, WIN_W * WIN_H)
+            if let cb = onFrame {
+                if drv.showingHiRes { cb(f, drv.fbHi, HIRES_W, HIRES_H) } else { cb(f, drv.fbLo, WIN_W, WIN_H) }
+            }
             let (vx, vy) = g.viewPos
             lines.append("\(f) \(describe(g.mode)) L\(g.level) P\(g.packIdx) S\(g.score) H\(g.hiScore) T\(g.timeLeft) "
                 + "V\(g.lives) D\(g.diamondsLeft) X\(vx) Y\(vy) R\(g.reptonPose) "
@@ -234,7 +239,8 @@ public enum Trace {
 
     /// Run Repton Two for `frames` frames. HOME must point at an empty folder. With `fixes`
     /// false it runs exactly as v1.0 did; true turns on the 2.0 changes (backing out when stuck).
-    public static func runReptonTwo(script text: String, frames: Int, fixes: Bool = false) -> [String] {
+    public static func runReptonTwo(script text: String, frames: Int, fixes: Bool = false,
+                                    onFrame: ((Int, [UInt32], Int, Int) -> Void)? = nil) -> [String] {
         let script = TraceScript(text)
         let state = ScriptState()
         let sink = TraceSink()
@@ -267,6 +273,9 @@ public enum Trace {
             let g = drv.game
             let c = g.counters
             let fb = drv.showingHiRes ? fnvWords(drv.fbHi, HIRES_W * HIRES_H) : fnvWords(drv.fbLo, WIN_W * WIN_H)
+            if let cb = onFrame {
+                if drv.showingHiRes { cb(f, drv.fbHi, HIRES_W, HIRES_H) } else { cb(f, drv.fbLo, WIN_W, WIN_H) }
+            }
             lines.append("\(f) \(describe(g.mode)) C\(g.currentScreen) S\(g.score) H\(g.hiScore) V\(g.lives) "
                 + "X\(g.viewX) Y\(g.viewY) R\(g.reptonSprite) "
                 + "K\(c.diamonds),\(c.earth),\(c.monsters),\(c.puzzlePieces),\(c.transporters) F\(g.saveFlash) "
