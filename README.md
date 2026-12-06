@@ -48,7 +48,7 @@ Play with the **BBC Micro picture and sound**, or switch at any time to a **Hi-R
 
 Both are on the [Releases](../../releases) page. The apps need a Mac with Apple silicon and macOS 14 or later. They are ad hoc signed, not notarised: the first time, right-click each app and choose **Open** (or allow it in **System Settings › Privacy & Security**).
 
-A full illustrated guide is in [`Repton_UserGuide.docx`](Repton_UserGuide.docx), and every control is in [`CONTROLS.md`](CONTROLS.md).
+A full illustrated guide, `Repton_UserGuide.pdf`, is packed beside the app in the release downloads (from the next release on), and every control is in [`CONTROLS.md`](CONTROLS.md).
 
 ## What's New in v2.0
 
@@ -100,7 +100,7 @@ Everything builds outside iCloud Drive, in `~/Developer/Builds/Repton`. `docs/ma
 - [`Sources/ReptonTrace/`](Sources/ReptonTrace/): `repton-trace`, which prints the proof log
 - [`Tests/`](Tests/): the proof tests and their key scripts, with the v1.0 Rust results pinned
 - [`assets/`](assets/): the original games' data, the Repton 3 packs, the Hi-Res art and the app icons
-- [`docs/`](docs/): the gallery; [`docs/guide/`](docs/guide/): the guide's source. Edit `Repton_UserGuide.md` and run `build_guide.py` (it needs `wordcraft-cli`); don't edit the .docx, as a rebuild replaces it.
+- [`docs/`](docs/): the gallery; [`docs/guide/`](docs/guide/): the guide's source. Edit `Repton_UserGuide.md` and run `python3 docs/guide/build_guide.py` (it needs `wordcraft-cli`). The PDF is not kept in the repository; `./package_release.sh` rebuilds it.
 
 ## Credits
 

@@ -1,21 +1,16 @@
 ---
 title: Repton and Repton Two
-subtitle: "macOS Native Edition, version 2.0: User Guide"
+subtitle: macOS Native Edition, version 2.0
+cover: ../02_bbc_repton1.png
+cover_alt: Repton 1, screen A, BBC picture
+palette: 00513A 168A62 DDF2EA
 ---
 
-Mac versions of Superior Software's **Repton**, **Repton 2** and **Repton 3**, the BBC Micro games from 1985 and 1986.
+Native macOS recreations of Superior Software’s 1985–86 BBC Micro games Repton, Repton 2 and Repton 3, as two apps, built in Swift with AppKit, AVFoundation and GameController — zero external dependencies, and nothing is downloaded.
 
-There are two apps. **Repton** has the first game and Repton 3, with eighteen packs of Repton 3 screens and room for your own. **Repton Two** has Repton 2, a single world of sixteen linked screens that is saved as you go.
-
-Both are built in Swift with Apple's own AppKit and AVFoundation. No third-party code was used, and nothing is downloaded.
-
-Repton digs through earth collecting diamonds. Rocks fall when the earth under them is dug away, eggs crack open and let out monsters that chase him, and there is never quite enough time.
-
-You can play with the BBC Micro's own picture and sound chip, or switch at any time to a Hi-Res picture with drawn art and softer, modern sounds.
+You dig Repton through the earth collecting diamonds, while rocks fall when the earth under them goes, eggs crack open to let out monsters, and there is never quite enough time. Repton has the first game and eighteen packs of Repton 3 screens; Repton Two has one world of sixteen linked screens, saved as you go. Play with the BBC Micro’s own picture and sound chip, or switch at any time to a Hi-Res picture with drawn art and softer, modern sounds.
 
 NOTE: The games run on the originals' own data. The screens, the BBC graphics and the music come from the BBC games' files.
-
-\blank
 
 # Background
 
