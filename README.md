@@ -48,8 +48,6 @@ Play with the **BBC Micro picture and sound**, or switch at any time to a **Hi-R
 
 Both are on the [Releases](../../releases) page. The apps need a Mac with Apple silicon and macOS 14 or later. They are ad hoc signed, not notarised: the first time, right-click each app and choose **Open** (or allow it in **System Settings › Privacy & Security**).
 
-A full illustrated guide, `Repton_UserGuide.pdf`, is packed beside the app in the release downloads (from the next release on), and every control is in [`CONTROLS.md`](CONTROLS.md).
-
 ## What's New in v2.0
 
 - **Native Swift apps**: two small apps with no Rust runtime, in one download. The picture keeps its shape as the window is resized (`F10` or `Cmd+F` for full screen).
@@ -68,6 +66,8 @@ A full illustrated guide, `Repton_UserGuide.pdf`, is packed beside the app in th
 
 ## Controls
 
+Every key and controller button is listed in [`CONTROLS.md`](CONTROLS.md).
+
 - **Move**: arrow keys, or the BBC keys `Z` (left), `X` (right), `;` (up) and `/` (down)
 - **Game**: `Space` play · `Enter` status screen · `M` map · `Esc` lose a life (if you are trapped) · `S` / `Q` sound on / off · `D` / `W` music on / off · `R` restart
 - **Repton**: `P` passwords and level select · **Repton Two**: `P` (on the status screen) or `F4` saves the world
@@ -75,7 +75,13 @@ A full illustrated guide, `Repton_UserGuide.pdf`, is packed beside the app in th
 
 On a Mac keyboard you may need to hold `fn` for the function keys, and macOS may use some of them itself; the strip's buttons always work.
 
-## Building from Source
+## User Guide
+
+The illustrated user guide, `Repton_UserGuide.pdf`, is packed beside the app in the release downloads (from the next release on).
+
+It is built from `docs/guide/Repton_UserGuide.md` by `python3 docs/guide/build_guide.py` (it needs `wordcraft-cli`, and Swift to check the page layout). Edit the Markdown, not the PDF: the PDF is not kept in the repository, and `./package_release.sh` rebuilds it.
+
+## Building & Testing
 
 ```bash
 ./run_tests.sh          # the proof tests (about 5 minutes)
@@ -100,7 +106,7 @@ Everything builds outside iCloud Drive, in `~/Developer/Builds/Repton`. `docs/ma
 - [`Sources/ReptonTrace/`](Sources/ReptonTrace/): `repton-trace`, which prints the proof log
 - [`Tests/`](Tests/): the proof tests and their key scripts, with the v1.0 Rust results pinned
 - [`assets/`](assets/): the original games' data, the Repton 3 packs, the Hi-Res art and the app icons
-- [`docs/`](docs/): the gallery; [`docs/guide/`](docs/guide/): the guide's source. Edit `Repton_UserGuide.md` and run `python3 docs/guide/build_guide.py` (it needs `wordcraft-cli`). The PDF is not kept in the repository; `./package_release.sh` rebuilds it.
+- [`docs/`](docs/): the gallery; [`docs/guide/`](docs/guide/): the guide's source (see User Guide).
 
 ## Credits
 
