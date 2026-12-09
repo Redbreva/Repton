@@ -1,4 +1,4 @@
-# Repton and Repton Two (macOS Native Edition) — v2.0
+# Repton and Repton Two (macOS Native Edition) — v2.1
 
 Mac versions of **Superior Software's *Repton*, *Repton 2* and *Repton 3*** (1985–1986) for the BBC Micro, built in Swift with **AppKit** and **AVFoundation**. They use no third-party code and download nothing.
 
@@ -43,12 +43,20 @@ Play with the **BBC Micro picture and sound**, or switch at any time to a **Hi-R
 
 | Release | What | Files |
 |---|---|---|
-| **v2.0** | Native Swift apps (this code): Repton.app and Repton Two.app | `Repton-v2.0-macOS-arm64.dmg` / `.zip` |
+| **v2.1** | Restyled function-key strip (this code): Repton.app and Repton Two.app | `Repton-v2.1-macOS-arm64.dmg` / `.zip` |
+| **v2.0** | First native Swift apps | `Repton-v2.0-macOS-arm64.dmg` / `.zip` |
 | **v1.0** | The earlier Rust apps, under the same names | `Repton-v1.0-Rust-macOS-arm64.zip` |
 
 Both are on the [Releases](../../releases) page. The apps need a Mac with Apple silicon and macOS 14 or later. They are ad hoc signed, not notarised: the first time, right-click each app and choose **Open** (or allow it in **System Settings › Privacy & Security**).
 
-## What's New in v2.0
+## What's New in v2.1
+
+- **Restyled function-key strip**, in both games, to match the other games in the series (Manic Miner, Sentinel): red bevelled keys with rounded corners on a dark bar, the key name in cream and its labels in white. A key that is on (Sound, Music, Full screen, Hi-Res, the screen you are on) is blue, and a key that can't be used is dimmed.
+- **Updated gallery**, showing the new strip.
+
+The games play exactly as before: the keys sit at the same places on the strip, and every proof script gives the same game, with only the strip's picture changed.
+
+## What Was New in v2.0
 
 - **Native Swift apps**: two small apps with no Rust runtime, in one download. The picture keeps its shape as the window is resized (`F10` or `Cmd+F` for full screen).
 - **Proven against v1.0**: for 129,100 scripted frames (48,150 of Repton and 80,950 of Repton Two, in 18 scripts) the Swift and Rust versions give identical logs: the game's state, every picture, every sound and the sound output, frame by frame. The scripts cover both pictures, all the menus, the password screen, a custom pack, the key strip and mouse, both kinds of controller, long random walks through Repton 1, Repton 3 and Repton 2, deaths, game overs and finishing.
@@ -86,7 +94,7 @@ It is built from `docs/guide/Repton_UserGuide.md` by `python3 docs/guide/build_g
 ```bash
 ./run_tests.sh          # the proof tests (about 5 minutes)
 ./bundle_apps.sh        # ~/Developer/Builds/Repton/Repton.app and Repton Two.app
-./package_release.sh 2.0   # dist/Repton-v2.0-macOS-arm64.dmg and .zip, with both apps
+./package_release.sh 2.1   # dist/Repton-v2.0-macOS-arm64.dmg and .zip, with both apps
 ```
 
 Everything builds outside iCloud Drive, in `~/Developer/Builds/Repton`. `docs/make_gallery.sh` renders the gallery pictures from the proof scripts with `repton-trace --png`.

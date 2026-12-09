@@ -1,6 +1,6 @@
 ---
 title: Repton and Repton Two
-subtitle: macOS Native Edition, version 2.0
+subtitle: macOS Native Edition, version 2.1
 cover: ../02_bbc_repton1.png
 cover_alt: Repton 1, screen A, BBC picture
 palette: 00513A 168A62 DDF2EA
@@ -25,6 +25,8 @@ This version was first written in Rust, with the help of disassemblies of the or
 Version 2.0 is two native Mac apps in Swift. They were checked against the 1.0 Rust apps by running both from the same scripts, 129,100 frames in all, and comparing logs of the game, every picture and every sound: they are identical.
 
 Some features were added that were not in the originals: the Hi-Res picture and sounds, all the packs in one app with a level-select screen, the function keys and their strip of buttons, mouse clicks, controllers, and a saved world in Repton Two.
+
+Version 2.1 restyles the strip of function keys to match the other games in the series, with no change to how the games play.
 
 Version 2.0 changes one thing about how the games play. In version 1.0, Repton could get stuck in Repton Two halfway between two tiles, and only losing a life got him out. Now you can back him out (see Stuck Between Tiles).
 
@@ -53,7 +55,7 @@ Version 2.0 changes one thing about how the games play. In version 1.0, Repton c
 
 ## Installing
 
-1. Download **Repton-v2.0-macOS-arm64.dmg** (or the .zip) from the GitHub Releases page. The apps need a Mac with Apple silicon and macOS 14 or later.
+1. Download **Repton-v2.1-macOS-arm64.dmg** (or the .zip) from the GitHub Releases page. The apps need a Mac with Apple silicon and macOS 14 or later.
 2. Open the .dmg and drag **Repton** and **Repton Two** onto Applications.
 3. The apps are signed but not notarised by Apple. The first time, right-click each one and choose **Open**, then confirm. If macOS still refuses, open **System Settings › Privacy & Security** and click **Open Anyway**.
 
@@ -75,7 +77,7 @@ The games start in the BBC picture. Press **F12** to change to Hi-Res at any tim
 
 ## The Screen
 
-The picture shows the part of the screen around Repton, and moves with him. Under the picture is a strip of twelve function keys. Each shows what it does and its current setting, and clicking it does the same as pressing its key.
+The picture shows the part of the screen around Repton, and moves with him. Under the picture is a strip of twelve function keys. Each shows what it does and its current setting, and clicking it does the same as pressing its key. A key that is switched on, such as Sound or Music, is blue, and a key that can't be used at the moment is dimmed.
 
 Press **Enter** at any time for the status screen, which pauses the game and shows your score, the time left and your password. Press **Space** to carry on.
 

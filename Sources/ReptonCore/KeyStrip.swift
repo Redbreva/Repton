@@ -1,18 +1,19 @@
 // The 12-key function strip along the bottom of the window, drawn into the frame buffer at 1x or
 // 2x. From src/key_strip.rs (v1.0).
 
-private let BG: UInt32 = 0x00141418
-private let BORDER: UInt32 = 0x0032323C
-private let BTN_BG: UInt32 = 0x0024242E
-private let BTN_HOVER: UInt32 = 0x003A3A4E
-private let BTN_ACTIVE: UInt32 = 0x009E1818
-private let BTN_ACTIVE_HOVER: UInt32 = 0x00C42C2C
-private let CAP_RED: UInt32 = 0x00D82828
-private let CAP_RED_HOVER: UInt32 = 0x00F44444
-private let CAP_DIM: UInt32 = 0x003E3E4A
-private let HOVER_OUTLINE: UInt32 = 0x00E8E8F4
+// The look of Manic Miner's and Sentinel's strip: red bevelled keys on a dark bar, the key in
+// cream and its labels in white. A key that is on is blue; one that cannot be used is dimmed.
+private let BG: UInt32 = 0x001C1A18
+private let TOP_LINE: UInt32 = 0x006E6252
+private let OUTLINE: UInt32 = 0x000C0A0A
+private let RED: (UInt32, UInt32, UInt32) = (0x00BA2416, 0x00E14C38, 0x0070100A)          // base, top bevel, bottom bevel
+private let RED_HOVER: (UInt32, UInt32, UInt32) = (0x00DA3422, 0x00F86C56, 0x0070100A)
+private let BLUE: (UInt32, UInt32, UInt32) = (0x002C84C8, 0x006EC3FF, 0x00144473)
+private let BLUE_HOVER: (UInt32, UInt32, UInt32) = (0x00409EE4, 0x006EC3FF, 0x00144473)
+private let DIM: (UInt32, UInt32, UInt32) = (0x00462824, 0x005C3832, 0x00280E0A)
+private let TEXT_CAP: UInt32 = 0x00FFF0B9
 private let TEXT_WHITE: UInt32 = 0x00ECECEC
-private let TEXT_DIM: UInt32 = 0x00787884
+private let TEXT_DIM: UInt32 = 0x008C7870
 
 private let PS_CROSS: UInt8 = 0x01
 private let PS_CIRCLE: UInt8 = 0x02
@@ -91,14 +92,21 @@ public func buildButtons(_ st: StripState) -> [StripButton] {
     ]
 }
 
+/// Where button `i` sits, in 1x frame-buffer pixels (x, y, width, height).
+func buttonRect(_ i: Int) -> (Int, Int, Int, Int) {
+    let margin = 8, gap = 4
+    let bw = (WIN_W - 2 * margin - gap * (NUM_KEYS - 1)) / NUM_KEYS
+    return (margin + i * (bw + gap), GAME_H + 6, bw, STRIP_H - 12)
+}
+
 /// The strip button under a point in 1x frame-buffer coordinates.
 public func buttonAt(_ mx: Float, _ my: Float) -> Int? {
     if my < Float(GAME_H) || my >= Float(GAME_H + STRIP_H) || mx < 0 || mx >= Float(WIN_W) { return nil }
-    let pad = 6
-    let slotW = (WIN_W - pad * 2) / NUM_KEYS
-    let mxi = Int(mx)
-    let idx = (mxi > pad ? mxi - pad : 0) / max(slotW, 1)
-    return idx < NUM_KEYS ? idx : nil
+    for i in 0 ..< NUM_KEYS {
+        let (bx, by, bw, bh) = buttonRect(i)
+        if Int(mx) >= bx && Int(mx) < bx + bw && Int(my) >= by && Int(my) < by + bh { return i }
+    }
+    return nil
 }
 
 public func renderStrip(_ buf: inout [UInt32], _ state: StripState, _ hover: Int?, _ pressed: Int?) {
@@ -114,41 +122,36 @@ private func renderStripScaled(_ buf: inout [UInt32], _ stride: Int, _ yBase: In
     let btns = buildButtons(state)
     let maxY = yBase + STRIP_H * scale
     fillRectS(&buf, stride, maxY, 0, yBase, WIN_W * scale, STRIP_H * scale, BG)
-    fillRectS(&buf, stride, maxY, 0, yBase, WIN_W * scale, scale, BORDER)
-    let pad = 6
-    let slotW = (WIN_W - pad * 2) / NUM_KEYS
+    fillRectS(&buf, stride, maxY, 0, yBase, WIN_W * scale, 2 * scale, TOP_LINE)
     for (i, b) in btns.enumerated() {
-        let bx = (pad + i * slotW + 3) * scale
-        let bw = max(slotW - 6, 0) * scale
-        let by = yBase + 6 * scale
-        let bh = (STRIP_H - 12) * scale
-        let isHovered = hover == i && b.enabled
-        let bg: UInt32
-        if pressed == i {
-            bg = BTN_ACTIVE_HOVER
-        } else if b.activeOn {
-            bg = isHovered ? BTN_ACTIVE_HOVER : BTN_ACTIVE
-        } else {
-            bg = isHovered ? BTN_HOVER : BTN_BG
-        }
-        let capCol = !b.enabled ? CAP_DIM : (isHovered ? CAP_RED_HOVER : CAP_RED)
-        fillRectS(&buf, stride, maxY, bx, by, bw, bh, bg)
-        fillRectS(&buf, stride, maxY, bx, by, bw, 14 * scale, capCol)
-        if isHovered {
-            fillRectS(&buf, stride, maxY, bx, by, bw, scale, HOVER_OUTLINE)
-            fillRectS(&buf, stride, maxY, bx, by + bh - scale, bw, scale, HOVER_OUTLINE)
-            fillRectS(&buf, stride, maxY, bx, by, scale, bh, HOVER_OUTLINE)
-            fillRectS(&buf, stride, maxY, bx + bw - scale, by, scale, bh, HOVER_OUTLINE)
-        }
-        let fg = b.enabled ? TEXT_WHITE : TEXT_DIM
+        let (x1, y1, w1, h1) = buttonRect(i)
+        let bx = x1 * scale, bw = w1 * scale, bh = h1 * scale
+        let by = yBase + (y1 - GAME_H) * scale
+        let hovered = (hover == i || pressed == i) && b.enabled
+        let (base, top, bottom) = !b.enabled ? DIM : b.activeOn ? (hovered ? BLUE_HOVER : BLUE) : (hovered ? RED_HOVER : RED)
+        fillRoundRectS(&buf, stride, maxY, bx - scale, by - scale, bw + 2 * scale, bh + 2 * scale, 5 * scale, OUTLINE)
+        fillRoundRectS(&buf, stride, maxY, bx, by, bw, bh, 4 * scale, base)
+        fillRectS(&buf, stride, maxY, bx + 2 * scale, by + scale, bw - 4 * scale, 2 * scale, top)
+        fillRectS(&buf, stride, maxY, bx + 2 * scale, by + bh - 3 * scale, bw - 4 * scale, 2 * scale, bottom)
         let cx = bx + bw / 2
-        drawTextCenteredS(&buf, stride, maxY, scale, b.keyCap, cx, by + 3 * scale, fg)
-        if b.label2.isEmpty {
-            if !b.label1.isEmpty { drawTextCenteredS(&buf, stride, maxY, scale, b.label1, cx, by + 26 * scale, fg) }
-        } else {
-            drawTextCenteredS(&buf, stride, maxY, scale, b.label1, cx, by + 20 * scale, fg)
-            drawTextCenteredS(&buf, stride, maxY, scale, b.label2, cx, by + 33 * scale, fg)
+        drawTextCenteredS(&buf, stride, maxY, scale, b.keyCap, cx, by + 5 * scale, b.enabled ? TEXT_CAP : TEXT_DIM)
+        let fg = b.enabled ? TEXT_WHITE : TEXT_DIM
+        if !b.label1.isEmpty { drawTextCenteredS(&buf, stride, maxY, scale, b.label1, cx, by + 20 * scale, fg) }
+        if !b.label2.isEmpty { drawTextCenteredS(&buf, stride, maxY, scale, b.label2, cx, by + 34 * scale, fg) }
+    }
+}
+
+/// A rectangle with rounded corners of radius `r`.
+private func fillRoundRectS(_ buf: inout [UInt32], _ stride: Int, _ maxY: Int, _ x0: Int, _ y0: Int, _ w: Int, _ h: Int,
+                            _ r: Int, _ color: UInt32) {
+    for dy in 0 ..< max(h, 0) {
+        let edge = min(dy, h - 1 - dy)
+        var inset = 0
+        if edge < r {
+            let d = Double(r) - Double(edge) - 0.5
+            inset = Int((Double(r) - (Double(r * r) - d * d).squareRoot()).rounded())
         }
+        fillRectS(&buf, stride, maxY, x0 + inset, y0 + dy, w - 2 * inset, 1, color)
     }
 }
 

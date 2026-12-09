@@ -14,8 +14,8 @@ swift build -c release "${BUILD_FLAGS[@]}" --product ReptonApp
 swift build -c release "${BUILD_FLAGS[@]}" --product ReptonTwoApp
 BIN_DIR="$(swift build -c release --show-bin-path "${BUILD_FLAGS[@]}")"
 
-VERSION="2.0.0"
-BUILD_NUM="2"
+VERSION="2.1.0"
+BUILD_NUM="3"
 
 # bundle <app name> <executable> <icon in assets> <bundle id>
 bundle() {
