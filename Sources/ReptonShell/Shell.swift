@@ -235,6 +235,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, Driv
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Quit \(name)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
+        let gameItem = NSMenuItem()
+        main.addItem(gameItem)
+        let gameMenu = NSMenu(title: "Game")
+        gameMenu.addItem(withTitle: "Pause / Resume (F2)", action: #selector(menuPause), keyEquivalent: "p")
+        gameMenu.addItem(withTitle: "Return to Title (Esc)", action: #selector(menuTitle), keyEquivalent: "")
+        gameItem.submenu = gameMenu
         let viewItem = NSMenuItem()
         main.addItem(viewItem)
         let viewMenu = NSMenu(title: "View")
@@ -244,6 +250,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, Driv
         NSApp.mainMenu = main
     }
 
+    @objc func menuPause() { pressed.append(.f2) }
+    @objc func menuTitle() { pressed.append(.escape) }
     @objc func menuFullScreen() { window.toggleFullScreen(nil) }
 
     /// v1.0's drift-free 50 Hz pacing: one game frame each 20 ms, catching up at most four

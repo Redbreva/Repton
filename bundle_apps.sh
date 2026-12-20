@@ -17,9 +17,9 @@ BIN_DIR="$(swift build -c release --show-bin-path "${BUILD_FLAGS[@]}")"
 VERSION="2.1.0"
 BUILD_NUM="3"
 
-# bundle <app name> <executable> <icon in assets> <bundle id>
+# bundle <app name> <executable> <icon in assets> <bundle id> <description>
 bundle() {
-    local APP_NAME="$1" EXE="$2" ICON="$3" BUNDLE_ID="$4"
+    local APP_NAME="$1" EXE="$2" ICON="$3" BUNDLE_ID="$4" DESC="$5"
     if [[ ! -x "$BIN_DIR/$EXE" ]]; then
         echo "Release binary not found at $BIN_DIR/$EXE" >&2
         exit 1
@@ -63,6 +63,8 @@ bundle() {
     <string>public.app-category.arcade-games</string>
     <key>NSHighResolutionCapable</key>
     <true/>
+    <key>NSHumanReadableCopyright</key>
+    <string>${DESC}</string>
 </dict>
 </plist>
 PLIST
@@ -78,5 +80,5 @@ PLIST
     echo "Built $BUILD_DIR/$APP_NAME"
 }
 
-bundle "Repton.app" ReptonApp AppIcon.icns uk.co.redbreva.repton
-bundle "Repton Two.app" ReptonTwoApp AppIcon2.icns uk.co.redbreva.reptontwo
+bundle "Repton.app" ReptonApp AppIcon.icns uk.co.redbreva.repton "Collect diamonds, dodge falling rocks and hatch eggs in Superior Software's 1985 BBC Micro puzzle classic."
+bundle "Repton Two.app" ReptonTwoApp AppIcon2.icns uk.co.redbreva.reptontwo "Explore the interconnected cavern world and rebuild the transporter in Superior Software's 1985 sequel."
