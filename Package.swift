@@ -12,6 +12,9 @@ let package = Package(
         .executable(name: "ReptonTwoApp", targets: ["ReptonTwoApp"]),
         .executable(name: "repton-trace", targets: ["ReptonTrace"])
     ],
+    dependencies: [
+        .package(url: "https://github.com/Redbreva/BBCGameKit.git", from: "1.0.1"),
+    ],
     targets: [
         .target(
             name: "ReptonCore",
@@ -20,7 +23,10 @@ let package = Package(
         ),
         .target(
             name: "ReptonShell",
-            dependencies: ["ReptonCore"],
+            dependencies: [
+                "ReptonCore",
+                .product(name: "BBCController", package: "BBCGameKit"),
+            ],
             path: "Sources/ReptonShell",
             linkerSettings: [.linkedFramework("AppKit"), .linkedFramework("AVFoundation"), .linkedFramework("QuartzCore")]
         ),

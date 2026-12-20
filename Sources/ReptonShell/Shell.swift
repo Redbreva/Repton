@@ -4,6 +4,7 @@
 
 import AppKit
 import AVFoundation
+import BBCController
 import os
 import QuartzCore
 import ReptonCore
@@ -114,6 +115,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, Driv
     private var view: GameView!
     private var driver: GameDriver!
     private let audio = AppAudio()
+    private let controllerMonitor = BBCControllerMonitor()
+    private lazy var controllerSession = BBCControllerSession(
+        monitor: controllerMonitor,
+        allowedModes: [.keys, .joystick],
+        defaultsKey: "repton.controlMode"
+    )
+    private var lastPadConnected = false
+    private var toastLayer: CATextLayer?
+    private var toastText: String?
+    private var toastTimer: Double = 0
+    private var toastAccent: CGColor = NSColor.systemOrange.cgColor
     private var link: CADisplayLink?
     private var nextTick: CFTimeInterval = 0
     private var keyMonitor: Any?
@@ -155,6 +167,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, Driv
         view.layer?.magnificationFilter = .nearest
         view.autoresizingMask = [.width, .height]
         window.contentView = view
+        let toast = CATextLayer()
+        toast.contentsScale = window.backingScaleFactor
+        toast.alignmentMode = .center
+        toast.font = NSFont.monospacedSystemFont(ofSize: 13, weight: .bold)
+        toast.fontSize = 13
+        toast.foregroundColor = NSColor.white.cgColor
+        toast.backgroundColor = NSColor(white: 0.06, alpha: 0.88).cgColor
+        toast.borderWidth = 2
+        toast.cornerRadius = 15
+        toast.zPosition = 100
+        toast.isHidden = true
+        view.layer?.addSublayer(toast)
+        toastLayer = toast
         window.makeKeyAndOrderFront(nil)
         window.makeFirstResponder(view)
 
@@ -238,6 +263,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, Driv
     }
 
     private func runFrame() {
+        controllerMonitor.refreshController()
+        let hasPad = controllerMonitor.hasController
+        if hasPad && !lastPadConnected && !controllerSession.isJoystickActive {
+            controllerSession.selectMode(.joystick)
+        }
+        let prevLow = controllerSession.showLowBatteryBanner
+        let tick = controllerSession.tick(dt: 0.02, isPlaying: true, isPaused: false, allowBatteryPopup: true)
+        if tick.shouldAutoPause {
+            toastText = "CONTROLLER DISCONNECTED"
+            toastTimer = 4.5
+            toastAccent = NSColor.systemOrange.cgColor
+        } else if tick.didReconnect {
+            toastText = "CONTROLLER RECONNECTED"
+            toastTimer = 3.0
+            toastAccent = NSColor.systemGreen.cgColor
+        } else if !prevLow && controllerSession.showLowBatteryBanner {
+            toastText = "CONTROLLER BATTERY LOW (\(controllerSession.lowBatteryToastPercent)%)"
+            toastTimer = 4.5
+            toastAccent = NSColor.systemOrange.cgColor
+        }
+        if toastTimer > 0 {
+            toastTimer = max(0, toastTimer - 0.02)
+            if toastTimer == 0 { toastText = nil }
+        }
+        lastPadConnected = hasPad
+
         var inp = FrameInput()
         inp.down = down
         inp.pressed = pressed
@@ -289,6 +340,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, Driv
         CATransaction.setDisableActions(true)
         view.layer?.magnificationFilter = hi ? .linear : .nearest
         view.layer?.contents = img
+        if let toast = toastLayer {
+            if let text = toastText {
+                let attrs: [NSAttributedString.Key: Any] = [
+                    .font: NSFont.monospacedSystemFont(ofSize: 13, weight: .bold),
+                ]
+                let ts = (text as NSString).size(withAttributes: attrs)
+                let pillW = ts.width + 32
+                let pillH: CGFloat = 32
+                toast.contentsScale = window.backingScaleFactor
+                toast.string = "  \(text)  "
+                toast.borderColor = toastAccent
+                toast.cornerRadius = pillH * 0.5
+                toast.frame = CGRect(x: (view.bounds.width - pillW) * 0.5, y: 18, width: pillW, height: pillH)
+                toast.isHidden = false
+            } else {
+                toast.isHidden = true
+            }
+        }
         CATransaction.commit()
     }
 }
