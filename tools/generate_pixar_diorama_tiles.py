@@ -920,28 +920,9 @@ def main() -> None:
     save_img(make_explosion(0.72), "explosion_medium")
     save_img(make_explosion(0.98), "explosion_big")
 
-    # Matte storybook characters
-    repton_poses = [
-        ("repton_stand", "stand"),
-        ("repton_stand_look_left", "look_left"),
-        ("repton_stand_look_right", "look_right"),
-        ("repton_climb_left", "climb_left"),
-        ("repton_climb_right", "climb_right"),
-        ("repton_walk_right_1", "walk_right_1"),
-        ("repton_walk_right_2", "walk_right_2"),
-        ("repton_walk_right_3", "walk_right_3"),
-        ("repton_walk_right_4", "walk_right_4"),
-        ("repton_walk_left_1", "walk_left_1"),
-        ("repton_walk_left_2", "walk_left_2"),
-        ("repton_walk_left_3", "walk_left_3"),
-        ("repton_walk_left_4", "walk_left_4"),
-    ]
-    for filename, pose in repton_poses:
-        save_img(make_repton_pose(pose), filename)
-
-    save_img(make_monster_pose("stand"), "monster_standing")
-    save_img(make_monster_pose("left_hand"), "monster_left_hand")
-    save_img(make_monster_pose("right_hand"), "monster_right_hand")
+    # Character sprites (repton_* and monster_*) are intentionally omitted so the
+    # game keeps the previous 3D SDF characters until real Pixar 3D sheets are
+    # sliced in via tools/extract_pixar_repton_sheets.py.
 
     all_count = len(list(OUT_DIR.glob("*.png")))
     print(f"Generated {all_count} diorama sprites in {OUT_DIR}")
@@ -951,7 +932,6 @@ def main() -> None:
         "earth_1", "earth_2", "earth_mesh", "rock", "diamond", "safe",
         "key", "egg", "egg_cracked", "r3_skull", "r3_spirit_1", "r3_crown",
         "r3_cage", "r3_fungus", "r3_transporter", "r3_timebomb", "r3_time_capsule", "explosion_big",
-        "repton_stand", "repton_walk_right_1", "repton_walk_right_3", "repton_climb_left", "monster_standing", "monster_left_hand",
     ]
     build_contact_sheet(showcase, Path("/tmp/repton_pixar_contact.png"))
 

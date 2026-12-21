@@ -14,9 +14,17 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
-PIXAR = ROOT / "assets" / "sprites" / "pixar"
+SPRITES = ROOT / "assets" / "sprites"
+PIXAR = SPRITES / "pixar"
 REFRAME = Path.home() / "Developer" / "BBCGameKit" / "Tools" / "reframe_icon.swift"
 SIZE = 1024
+
+
+def load_sprite(name: str) -> Image.Image:
+    pixar_path = PIXAR / name
+    if pixar_path.exists():
+        return Image.open(pixar_path).convert("RGBA")
+    return Image.open(SPRITES / name).convert("RGBA")
 
 
 def tile_full(tile: Image.Image, tile_px: int = 256) -> Image.Image:
@@ -81,9 +89,9 @@ def build_icns(png_path: Path, icns_path: Path) -> None:
 
 
 def make_repton_icon() -> None:
-    brick = Image.open(PIXAR / "wall_brick_center.png")
-    repton = Image.open(PIXAR / "repton_stand_look_right.png").convert("RGBA")
-    diamond = Image.open(PIXAR / "diamond.png").convert("RGBA")
+    brick = load_sprite("wall_brick_center.png")
+    repton = load_sprite("repton_stand_look_right.png")
+    diamond = load_sprite("diamond.png")
 
     bg = tile_full(brick, 256)
     # Recessed warm dark cavern arch center
@@ -110,10 +118,10 @@ def make_repton_icon() -> None:
 
 
 def make_repton2_icon() -> None:
-    gold_brick = Image.open(PIXAR / "wall_yellow_bricks.png")
-    repton = Image.open(PIXAR / "repton_stand_look_left.png").convert("RGBA")
-    spirit = Image.open(PIXAR / "r3_spirit_1.png").convert("RGBA")
-    transporter = Image.open(PIXAR / "r3_transporter.png").convert("RGBA")
+    gold_brick = load_sprite("wall_yellow_bricks.png")
+    repton = load_sprite("repton_stand_look_left.png")
+    spirit = load_sprite("r3_spirit_1.png")
+    transporter = load_sprite("r3_transporter.png")
 
     bg = tile_full(gold_brick, 256)
     # Recessed twilight emerald-indigo portal cavern
