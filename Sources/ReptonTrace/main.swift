@@ -9,11 +9,13 @@ import ImageIO
 import ReptonCore
 
 var fixes = false
+var pixar = false
 var shots: [Int: String] = [:]
 var args: [String] = []
 var it = CommandLine.arguments.makeIterator()
 while let a = it.next() {
     if a == "--fixes" { fixes = true; continue }
+    if a == "--pixar" { pixar = true; continue }
     if a == "--png", let spec = it.next(), let colon = spec.firstIndex(of: ":"), let f = Int(spec[..<colon]) {
         shots[f] = String(spec[spec.index(after: colon)...])
         continue
@@ -56,8 +58,8 @@ let hook: ((Int, [UInt32], Int, Int) -> Void)? = shots.isEmpty ? nil : { f, px, 
 }
 let lines: [String]
 switch args[1] {
-case "repton": lines = Trace.runRepton(script: script, frames: frames, onFrame: hook)
-case "repton2": lines = Trace.runReptonTwo(script: script, frames: frames, fixes: fixes, onFrame: hook)
+case "repton": lines = Trace.runRepton(script: script, frames: frames, pixarDiorama: pixar, onFrame: hook)
+case "repton2": lines = Trace.runReptonTwo(script: script, frames: frames, fixes: fixes, pixarDiorama: pixar, onFrame: hook)
 default:
     FileHandle.standardError.write(Data("unknown game \(args[1])\n".utf8))
     exit(2)

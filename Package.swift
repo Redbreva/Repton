@@ -13,7 +13,7 @@ let package = Package(
         .executable(name: "repton-trace", targets: ["ReptonTrace"])
     ],
     dependencies: [
-        .package(url: "https://github.com/Redbreva/BBCGameKit.git", from: "1.0.1"),
+        .package(url: "https://github.com/Redbreva/BBCGameKit.git", from: "1.1.0"),
     ],
     targets: [
         .target(

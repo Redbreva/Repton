@@ -14,8 +14,28 @@ swift build -c release "${BUILD_FLAGS[@]}" --product ReptonApp
 swift build -c release "${BUILD_FLAGS[@]}" --product ReptonTwoApp
 BIN_DIR="$(swift build -c release --show-bin-path "${BUILD_FLAGS[@]}")"
 
-VERSION="2.1.0"
-BUILD_NUM="3"
+VERSION="2.2.0"
+BUILD_NUM="4"
+
+# Automatically reframe bespoke Pixar Nano Banana artwork when dropped in later
+rebuild_icon_from_art() {
+    local ART="$1" PNG="$2" ICNS="$3"
+    if [[ -f "$ART" && ( ! -f "$PNG" || "$ART" -nt "$PNG" ) ]]; then
+        swift "$HOME/Developer/BBCGameKit/Tools/reframe_icon.swift" "$ART" "$PNG" 0
+        local WORK_ICON="$(mktemp -d)"
+        local ICONSET="$WORK_ICON/AppIcon.iconset"
+        mkdir -p "$ICONSET"
+        for sz in 16 32 128 256 512; do
+            sips -s format png -z "$sz" "$sz" "$PNG" --out "$ICONSET/icon_${sz}x${sz}.png" >/dev/null
+            local sz2=$((sz * 2))
+            sips -s format png -z "$sz2" "$sz2" "$PNG" --out "$ICONSET/icon_${sz}x${sz}@2x.png" >/dev/null
+        done
+        iconutil -c icns "$ICONSET" -o "$ICNS"
+        rm -rf "$WORK_ICON"
+    fi
+}
+rebuild_icon_from_art "assets/AppIcon_artwork.png" "assets/AppIcon.png" "assets/AppIcon.icns"
+rebuild_icon_from_art "assets/AppIcon2_artwork.png" "assets/AppIcon2.png" "assets/AppIcon2.icns"
 
 # bundle <app name> <executable> <icon in assets> <bundle id> <description>
 bundle() {

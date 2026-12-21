@@ -9,6 +9,7 @@ public final class ReptonTwoDriver {
     public let pad: Pad
     public let audio: SoundSink
     public weak var host: DriverHost?
+    public let pixarDiorama: Bool
     public private(set) var hiresMode = false
     public private(set) var hiresRenderer: R2HiResRenderer?
     public var fbLo = [UInt32](repeating: 0, count: WIN_W * WIN_H)
@@ -16,10 +17,11 @@ public final class ReptonTwoDriver {
     private var prevMouseDown = false
     private var flashBtn: (Int, UInt8)?
 
-    public init(audio: SoundSink, pad: Pad = Pad(), host: DriverHost? = nil) {
+    public init(audio: SoundSink, pad: Pad = Pad(), host: DriverHost? = nil, pixarDiorama: Bool = false) {
         self.audio = audio
         self.pad = pad
         self.host = host
+        self.pixarDiorama = pixarDiorama
         game = Repton2Game()
     }
 
@@ -91,7 +93,7 @@ public final class ReptonTwoDriver {
         let st = stripState(fullscreen)
         if hiresMode {
             if fbHi.isEmpty { fbHi = [UInt32](repeating: 0, count: HIRES_W * HIRES_H) }
-            if hiresRenderer == nil { hiresRenderer = R2HiResRenderer() }
+            if hiresRenderer == nil { hiresRenderer = R2HiResRenderer(pixarDiorama: pixarDiorama) }
             hiresRenderer!.render(game, &fbHi)
             renderStrip2x(&fbHi, st, hover, activeFlash)
         } else {

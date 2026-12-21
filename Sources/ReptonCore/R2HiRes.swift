@@ -33,18 +33,36 @@ private func r2Sprite(_ relPath: String, _ dw: Int, _ dh: Int) -> Sprite {
 @inline(__always) private func floorDiv4(_ a: Int) -> Int { a >= 0 ? a / 4 : -((-a + 3) / 4) }
 
 public final class R2HiResRenderer {
+    public let pixarDiorama: Bool
     private let earth1, earth2, earth3, diamond, key, skull, transporter, cage, safe, rock, egg: Sprite
     private let wall, wallSolid, wallYellow, crown, timeCapsule: Sprite
     private let reptonStand, reptonLeft, reptonRight, reptonClimb, explosion, eggCracked: Sprite
+    private let reptonWalkLeft: [Sprite]
+    private let reptonWalkRight: [Sprite]
+    private let reptonClimbFrames: [Sprite]
     private let monsterL, monsterR, spirit1, spirit2: Sprite
     private let mmEarth1, mmEarth2, mmEarth3, mmDiamond, mmKey, mmSkull, mmTransporter, mmCage: Sprite
     private let mmSafe, mmRock, mmEgg, mmWall, mmWallSolid, mmWallYellow, mmCrown, mmTimeCapsule: Sprite
     private let mmRepton, logo: Sprite
+    private let cavernBackdrop: Sprite?
+    private let contactShadow: Sprite?
+    private let meteorSprite: Sprite?
     private let font = MacFontRenderer()
 
-    public init() {
-        func load(_ n: String) -> Sprite { r2Sprite("sprites/\(n).png", R2_OBJ_PX, R2_OBJ_PX) }
-        func mm(_ n: String) -> Sprite { r2Sprite("sprites/\(n).png", 24 * HIRES_SCALE, 24 * HIRES_SCALE) }
+    public init(pixarDiorama: Bool = false) {
+        self.pixarDiorama = pixarDiorama
+        func load(_ n: String) -> Sprite {
+            if pixarDiorama {
+                return Sprite(RgbaImage.load("sprites/\(n).png", preferPixar: true).scaled(R2_OBJ_PX, R2_OBJ_PX))
+            }
+            return r2Sprite("sprites/\(n).png", R2_OBJ_PX, R2_OBJ_PX)
+        }
+        func mm(_ n: String) -> Sprite {
+            if pixarDiorama {
+                return Sprite(RgbaImage.load("sprites/\(n).png", preferPixar: true).scaled(24 * HIRES_SCALE, 24 * HIRES_SCALE))
+            }
+            return r2Sprite("sprites/\(n).png", 24 * HIRES_SCALE, 24 * HIRES_SCALE)
+        }
         earth1 = load("earth_1"); earth2 = load("earth_2"); earth3 = load("earth_mesh")
         diamond = load("diamond"); key = load("key"); skull = load("r3_skull")
         transporter = load("r3_transporter"); cage = load("r3_cage"); safe = load("safe")
@@ -53,6 +71,21 @@ public final class R2HiResRenderer {
         crown = load("r3_crown"); timeCapsule = load("r3_time_capsule"); reptonStand = load("repton_stand")
         reptonLeft = load("repton_walk_left_1"); reptonRight = load("repton_walk_right_1")
         reptonClimb = load("repton_climb_left"); explosion = load("explosion_big")
+        if pixarDiorama {
+            reptonWalkLeft = [reptonLeft, load("repton_walk_left_2"), load("repton_walk_left_3"), load("repton_walk_left_4")]
+            reptonWalkRight = [reptonRight, load("repton_walk_right_2"), load("repton_walk_right_3"), load("repton_walk_right_4")]
+            reptonClimbFrames = [reptonClimb, load("repton_climb_right")]
+            cavernBackdrop = HiResDraw.makeCavernBackdrop(size: R2_OBJ_PX)
+            contactShadow = HiResDraw.makeContactShadow(size: R2_OBJ_PX)
+            meteorSprite = HiResDraw.makeMeteorSprite(size: 64)
+        } else {
+            reptonWalkLeft = [reptonLeft]
+            reptonWalkRight = [reptonRight]
+            reptonClimbFrames = [reptonClimb]
+            cavernBackdrop = nil
+            contactShadow = nil
+            meteorSprite = nil
+        }
         eggCracked = load("egg_cracked"); monsterL = load("monster_left_hand")
         monsterR = load("monster_right_hand"); spirit1 = load("r3_spirit_1"); spirit2 = load("r3_spirit_2")
         mmEarth1 = mm("earth_1"); mmEarth2 = mm("earth_2"); mmEarth3 = mm("earth_mesh")
@@ -61,7 +94,9 @@ public final class R2HiResRenderer {
         mmRock = mm("rock"); mmEgg = mm("egg"); mmWall = mm("wall_brick_center")
         mmWallSolid = mm("wall_solid_center"); mmWallYellow = mm("wall_yellow_bricks")
         mmCrown = mm("r3_crown"); mmTimeCapsule = mm("r3_time_capsule"); mmRepton = mm("repton_stand")
-        logo = r2Sprite("screens/repton2_logo.png", 768 * HIRES_SCALE, 192 * HIRES_SCALE)
+        logo = pixarDiorama
+            ? Sprite(RgbaImage.load("screens/repton2_logo.png").scaled(768 * HIRES_SCALE, 192 * HIRES_SCALE))
+            : r2Sprite("screens/repton2_logo.png", 768 * HIRES_SCALE, 192 * HIRES_SCALE)
     }
 
     public func render(_ game: Repton2Game, _ fb: inout [UInt32]) {
@@ -121,9 +156,35 @@ public final class R2HiResRenderer {
         }
     }
 
-    /// A jigsaw piece from repton2.bin on a gold tile.
+    /// A jigsaw piece from repton2.bin: carved brushed-gold beveled relief in Pixar diorama mode,
+    /// classic gold tile in legacy Hi-Res mode.
     private func drawPuzzlePiece(_ fb: inout [UInt32], _ obj: UInt8, _ sx: Int, _ sy: Int, _ clip: ClipRect) {
-        let pal: [UInt32] = [0x0018_2238, 0x00FF_D848, 0x0058_E8FF, 0x0078_F098]
+        let pal: [UInt32] = pixarDiorama
+            ? [0x0013_1C32, 0x00F6_C44A, 0x0064_E4FF, 0x008A_F09C]
+            : [0x0018_2238, 0x00FF_D848, 0x0058_E8FF, 0x0078_F098]
+        if pixarDiorama {
+            let rx0 = max(sx, clip.x0), ry0 = max(sy, clip.y0)
+            let rx1 = min(sx + R2_OBJ_PX, clip.x1), ry1 = min(sy + R2_OBJ_PX, clip.y1)
+            if rx0 < rx1 && ry0 < ry1 {
+                // Brushed antique-gold outer frame with recessed bevel
+                for y in ry0 ..< ry1 {
+                    let ly = y - sy
+                    let row = y * HIRES_W
+                    let frame = ly < 10 || ly >= R2_OBJ_PX - 10
+                    let topHi = ly < 4
+                    let botSh = ly >= R2_OBJ_PX - 4
+                    for x in rx0 ..< rx1 {
+                        let lx = x - sx
+                        let isFrame = frame || lx < 10 || lx >= R2_OBJ_PX - 10
+                        if isFrame {
+                            let isTop = topHi || lx < 4
+                            let isBot = botSh || lx >= R2_OBJ_PX - 4
+                            fb[row + x] = isTop ? 0x00FF_E68E : (isBot ? 0x008C_5E18 : 0x00CE_962E)
+                        }
+                    }
+                }
+            }
+        }
         let cell = R2_OBJ_PX / 4
         for py in 0 ..< 4 {
             for px in 0 ..< 4 {
@@ -143,7 +204,16 @@ public final class R2HiResRenderer {
                         let row = y * HIRES_W
                         for (k, c) in cols.enumerated() {
                             let x0 = max(cx0 + k * 12, clip.x0), x1 = min(cx0 + (k + 1) * 12, clip.x1)
-                            if x0 < x1 { for x in x0 ..< x1 { fb[row + x] = c } }
+                            if x0 < x1 {
+                                let ly = y - sy
+                                for x in x0 ..< x1 {
+                                    let lx = x - sx
+                                    if pixarDiorama && (lx < 8 || lx >= R2_OBJ_PX - 8 || ly < 8 || ly >= R2_OBJ_PX - 8) {
+                                        continue
+                                    }
+                                    fb[row + x] = c
+                                }
+                            }
                         }
                     }
                 }
@@ -164,15 +234,40 @@ public final class R2HiResRenderer {
 
         let vx = Int(Int8(bitPattern: game.viewX)), vy = Int(Int8(bitPattern: game.viewY))
         let clip = ClipRect(x0: R2_VIEW_X0, y0: 0, x1: R2_VIEW_X0 + R2_PLAYFIELD_PX, y1: HIRES_GAME_H)
+        if pixarDiorama, let bg = cavernBackdrop {
+            HiResDraw.fillCavernBackdrop(&fb, bg, offX: vx * R2_TILE_PX, offY: vy * R2_TILE_PX, clip)
+        }
         let tiles = game.screens[game.currentScreen].tiles
+        func tileAt(_ ox: Int, _ oy: Int) -> UInt8 {
+            ox >= 0 && ox < 32 && oy >= 0 && oy < 32 ? tiles[oy * 32 + ox] : R2Obj.wallFirst
+        }
+        func isWall(_ obj: UInt8) -> Bool {
+            obj >= 16 && obj <= 31
+        }
+        func needsShadow(_ obj: UInt8) -> Bool {
+            obj == R2Obj.rock || obj == R2Obj.diamond || obj == R2Obj.egg || obj == R2Obj.key
+                || obj == R2Obj.skull || obj == R2Obj.spiritOrFinish || obj == R2Obj.statusTrigger
+        }
+        let shadow = pixarDiorama ? contactShadow : nil
         let oxMin = floorDiv4(vx) - 1, oxMax = floorDiv4(vx + 31) + 1
         let oyMin = floorDiv4(vy) - 1, oyMax = floorDiv4(vy + 31) + 1
         for oy in oyMin ... oyMax {
             for ox in oxMin ... oxMax {
-                let obj = ox >= 0 && ox < 32 && oy >= 0 && oy < 32 ? tiles[oy * 32 + ox] : R2Obj.wallFirst
-                if R2Obj.isEmpty(obj) { continue }
+                let obj = tileAt(ox, oy)
                 let sx = R2_VIEW_X0 + (ox * 4 - vx) * R2_TILE_PX
                 let sy = (oy * 4 - vy) * R2_TILE_PX
+                if let sh = shadow, !isWall(obj) {
+                    if isWall(tileAt(ox, oy - 1)) {
+                        HiResDraw.applyEdgeAO(&fb, sx, sy, R2_OBJ_PX, 26, horizontal: false, clip)
+                    }
+                    if isWall(tileAt(ox - 1, oy)) {
+                        HiResDraw.applyEdgeAO(&fb, sx, sy, 26, R2_OBJ_PX, horizontal: true, clip)
+                    }
+                    if !R2Obj.isEmpty(obj) && needsShadow(obj) {
+                        sh.blitClipped(&fb, sx, sy, clip)
+                    }
+                }
+                if R2Obj.isEmpty(obj) { continue }
                 if R2Obj.isPuzzle(obj) {
                     drawPuzzlePiece(&fb, obj, sx, sy, clip)
                     continue
@@ -185,22 +280,28 @@ public final class R2HiResRenderer {
         for (mx, my, wait) in game.activeMonsters() {
             let sx = R2_VIEW_X0 + Int(Int8(bitPattern: mx &- game.viewX)) * R2_TILE_PX
             let sy = Int(Int8(bitPattern: my &- game.viewY)) * R2_TILE_PX
+            shadow?.blitClipped(&fb, sx, sy, clip)
             let sp = wait < 64 ? eggCracked : (handR ? monsterR : monsterL)
             sp.blitClipped(&fb, sx, sy, clip)
         }
         for (spx, spy, frame) in game.activeSpirits() {
             let sx = R2_VIEW_X0 + Int(Int8(bitPattern: spx &- game.viewX)) * R2_TILE_PX
             let sy = Int(Int8(bitPattern: spy &- game.viewY)) * R2_TILE_PX
+            shadow?.blitClipped(&fb, sx, sy, clip)
             (frame & 1 == 0 ? spirit1 : spirit2).blitClipped(&fb, sx, sy, clip)
         }
         for (mx, my) in game.activeMeteors() {
             let sx = R2_VIEW_X0 + Int(Int8(bitPattern: mx &- game.viewX)) * R2_TILE_PX + 24
             let sy = Int(Int8(bitPattern: my &- game.viewY)) * R2_TILE_PX + 24
-            let lx = min(max(sx / HIRES_SCALE, 0), WIN_W - 32)
-            let ly = min(max(sy / HIRES_SCALE, 0), GAME_H - 32)
-            if sx >= clip.x0 && sx < clip.x1 - 48 && sy >= clip.y0 && sy < clip.y1 - 48 {
-                HiResDraw.fillRect(&fb, lx, ly, 24, 24, 0x00FF_6820)
-                HiResDraw.fillRect(&fb, lx + 4, ly + 4, 16, 16, 0x00FF_E858)
+            if let orb = meteorSprite {
+                orb.blitClipped(&fb, sx - 8, sy - 8, clip)
+            } else {
+                let lx = min(max(sx / HIRES_SCALE, 0), WIN_W - 32)
+                let ly = min(max(sy / HIRES_SCALE, 0), GAME_H - 32)
+                if sx >= clip.x0 && sx < clip.x1 - 48 && sy >= clip.y0 && sy < clip.y1 - 48 {
+                    HiResDraw.fillRect(&fb, lx, ly, 24, 24, 0x00FF_6820)
+                    HiResDraw.fillRect(&fb, lx + 4, ly + 4, 16, 16, 0x00FF_E858)
+                }
             }
         }
 
@@ -208,14 +309,18 @@ public final class R2HiResRenderer {
         if case .dying = game.mode {
             rSp = explosion
         } else if game.vertDir != 0 {
-            rSp = reptonClimb
+            let idx = (Int(game.mainLoopCounter) / 5) & (reptonClimbFrames.count - 1)
+            rSp = reptonClimbFrames[idx]
         } else if game.horizDir < 0 {
-            rSp = reptonLeft
+            let idx = (Int(game.mainLoopCounter) / 4) & (reptonWalkLeft.count - 1)
+            rSp = reptonWalkLeft[idx]
         } else if game.horizDir > 0 {
-            rSp = reptonRight
+            let idx = (Int(game.mainLoopCounter) / 4) & (reptonWalkRight.count - 1)
+            rSp = reptonWalkRight[idx]
         } else {
             rSp = reptonStand
         }
+        shadow?.blitClipped(&fb, R2_VIEW_X0 + 14 * R2_TILE_PX, 14 * R2_TILE_PX, clip)
         rSp.blitClipped(&fb, R2_VIEW_X0 + 14 * R2_TILE_PX, 14 * R2_TILE_PX, clip)
 
         text2x(&fb, 48, 40, "SCR \(game.currentScreenLetter)",

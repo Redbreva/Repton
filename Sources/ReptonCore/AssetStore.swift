@@ -9,10 +9,17 @@ public enum AssetStore {
     public static var root: URL = Bundle.main.resourceURL?.appendingPathComponent("assets")
         ?? URL(fileURLWithPath: "assets")
 
-    public static func bytes(_ relPath: String) -> [UInt8] {
+    public static func tryBytes(_ relPath: String) -> [UInt8]? {
         guard let d = FileManager.default.contents(atPath: root.appendingPathComponent(relPath).path) else {
-            fatalError("Missing game file assets/\(relPath)")
+            return nil
         }
         return [UInt8](d)
+    }
+
+    public static func bytes(_ relPath: String) -> [UInt8] {
+        guard let data = tryBytes(relPath) else {
+            fatalError("Missing game file assets/\(relPath)")
+        }
+        return data
     }
 }

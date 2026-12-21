@@ -161,9 +161,150 @@ enum HiResDraw {
             }
         }
     }
+
+    /// Generates a seamless 192x192 recessed cavern flagstone backdrop tile for miniature-diorama mode.
+    static func makeCavernBackdrop(size: Int = OBJ_PX) -> Sprite {
+        var px = [UInt8](repeating: 255, count: size * size * 4)
+        let stoneW = size / 2
+        let stoneH = size / 4
+        for y in 0 ..< size {
+            let row = y / stoneH
+            let ly = y % stoneH
+            let offsetX = (row % 2 == 1) ? stoneW / 2 : 0
+            for x in 0 ..< size {
+                let sx = (x + offsetX) % size
+                let col = sx / stoneW
+                let lx = sx % stoneW
+
+                // Deterministic per-stone mineral tint
+                var seed = UInt32(truncatingIfNeeded: row &* 73856093 ^ col &* 19349663 ^ 0x5A3C19)
+                seed = seed &* 1664525 &+ 1013904223
+                let tone = Float(seed & 0xFF) / 255.0
+                seed = seed &* 1664525 &+ 1013904223
+                let warmShift = (Float(seed & 0xFF) / 255.0 - 0.5) * 4.0
+
+                // Subtle organic grain
+                var n = UInt32(truncatingIfNeeded: (x &* 374761393) &+ (y &* 668265263))
+                n = (n ^ (n >> 13)) &* 1274126177
+                let grain = (Float(n & 0xFF) / 255.0 - 0.5) * 5.0
+
+                var r = 18.0 + tone * 8.0 + warmShift + grain
+                var g = 25.0 + tone * 9.0 + grain
+                var b = 42.0 + tone * 12.0 - warmShift * 0.6 + grain
+
+                // Subtle recessed mortar seams and soft bevel catchlights
+                if ly < 2 || lx < 2 {
+                    r *= 0.62; g *= 0.64; b *= 0.68
+                } else if ly == 2 || lx == 2 {
+                    r += 5.0; g += 6.0; b += 8.0
+                } else if ly >= stoneH - 2 || lx >= stoneW - 2 {
+                    r *= 0.78; g *= 0.80; b *= 0.84
+                }
+
+                let i = (y * size + x) * 4
+                px[i] = UInt8(min(max(r, 0), 255))
+                px[i + 1] = UInt8(min(max(g, 0), 255))
+                px[i + 2] = UInt8(min(max(b, 0), 255))
+                px[i + 3] = 255
+            }
+        }
+        return Sprite(RgbaImage(w: size, h: size, px: px))
+    }
+
+    /// Generates a soft oval contact drop shadow sprite centered near the bottom of an object cell.
+    static func makeContactShadow(size: Int = OBJ_PX) -> Sprite {
+        var px = [UInt8](repeating: 0, count: size * size * 4)
+        let cx = Float(size) * 0.5
+        let cy = Float(size) * 0.86
+        let rx = Float(size) * 0.36
+        let ry = Float(size) * 0.13
+        for y in 0 ..< size {
+            let dy = (Float(y) - cy) / ry
+            if abs(dy) > 1.0 { continue }
+            for x in 0 ..< size {
+                let dx = (Float(x) - cx) / rx
+                let d2 = dx * dx + dy * dy
+                if d2 >= 1.0 { continue }
+                let falloff = (1.0 - d2) * (1.0 - d2)
+                let a = UInt8(min(max(falloff * 128.0, 0), 255))
+                let i = (y * size + x) * 4
+                px[i] = 4; px[i + 1] = 6; px[i + 2] = 12; px[i + 3] = a
+            }
+        }
+        return Sprite(RgbaImage(w: size, h: size, px: px))
+    }
+
+    /// Darkens a clipped rectangular region using a directional ambient-occlusion ramp (top-down or left-right).
+    static func applyEdgeAO(_ fb: inout [UInt32], _ dx0: Int, _ dy0: Int, _ w: Int, _ h: Int,
+                            horizontal: Bool, _ clip: ClipRect) {
+        let sx0 = max(dx0, clip.x0), sy0 = max(dy0, clip.y0)
+        let sx1 = min(dx0 + w, clip.x1), sy1 = min(dy0 + h, clip.y1)
+        if sx0 >= sx1 || sy0 >= sy1 { return }
+        fb.withUnsafeMutableBufferPointer { f in
+            for y in sy0 ..< sy1 {
+                let row = y * HIRES_W
+                let tY = Float(y - dy0) / Float(max(h, 1))
+                for x in sx0 ..< sx1 {
+                    let t = horizontal ? Float(x - dx0) / Float(max(w, 1)) : tY
+                    let fall = (1.0 - t) * (1.0 - t)
+                    let keep = UInt32(255.0 * (1.0 - 0.36 * fall))
+                    let p = f[row + x]
+                    f[row + x] = (((p >> 16) & 0xFF) * keep / 255) << 16
+                        | (((p >> 8) & 0xFF) * keep / 255) << 8
+                        | ((p & 0xFF) * keep / 255)
+                }
+            }
+        }
+    }
+
+    /// Draws the tiled cavern flagstone backdrop scrolled by pixel offset `(offX, offY)` inside `clip`.
+    static func fillCavernBackdrop(_ fb: inout [UInt32], _ tile: Sprite, offX: Int, offY: Int, _ clip: ClipRect) {
+        guard let packed = tile.opaque else { return }
+        let tw = tile.w, th = tile.h
+        let baseX = ((offX % tw) + tw) % tw
+        let baseY = ((offY % th) + th) % th
+        fb.withUnsafeMutableBufferPointer { f in
+            packed.withUnsafeBufferPointer { s in
+                for y in clip.y0 ..< clip.y1 {
+                    let sy = (y - clip.y0 + baseY) % th
+                    let srcRow = sy * tw
+                    let dstRow = y * HIRES_W
+                    for x in clip.x0 ..< clip.x1 {
+                        let sx = (x - clip.x0 + baseX) % tw
+                        f[dstRow + x] = s[srcRow + sx]
+                    }
+                }
+            }
+        }
+    }
+
+    /// Generates a glowing fiery radial meteor orb sprite for Repton Two diorama mode.
+    static func makeMeteorSprite(size: Int = 64) -> Sprite {
+        var px = [UInt8](repeating: 0, count: size * size * 4)
+        let c = Float(size) * 0.5
+        for y in 0 ..< size {
+            for x in 0 ..< size {
+                let dx = (Float(x) + 0.5 - c) / c
+                let dy = (Float(y) + 0.5 - c) / c
+                let dist = sqrtf(dx * dx + dy * dy)
+                if dist >= 1.0 { continue }
+                let core = max(0.0, 1.0 - dist / 0.38)
+                let mid = max(0.0, 1.0 - dist / 0.68)
+                let glow = (1.0 - dist) * (1.0 - dist)
+                let r = min(255.0, 255.0 * (0.95 * glow + 0.3 * core))
+                let g = min(255.0, 255.0 * (0.36 * mid + 0.64 * core * core))
+                let b = min(255.0, 255.0 * (0.06 * glow + 0.85 * core * core * core))
+                let a = min(255.0, 255.0 * (glow * 0.85 + core * 0.35))
+                let i = (y * size + x) * 4
+                px[i] = UInt8(r); px[i + 1] = UInt8(g); px[i + 2] = UInt8(b); px[i + 3] = UInt8(a)
+            }
+        }
+        return Sprite(RgbaImage(w: size, h: size, px: px))
+    }
 }
 
 public final class HiResRenderer {
+    public let pixarDiorama: Bool
     private let wallVariants: [[Sprite]]
     private let sharedObjects: [Sprite]
     private let minimapObjects: [Sprite]
@@ -175,10 +316,13 @@ public final class HiResRenderer {
     private let r3MmCage, r3MmFungus, r3MmTransporter, r3MmSkull, r3MmTimebomb, r3MmCrown: Sprite
     private let r3MmTimeCapsule, r3MmWallMirror: Sprite
     private let logoBanner, finishedBanner: Sprite
+    private let cavernBackdrop: Sprite?
+    private let contactShadow: Sprite?
     private let font = MacFontRenderer()
 
-    public init() {
-        let decoded = OBJECT_FILES.map { RgbaImage.load("sprites/\($0).png") }
+    public init(pixarDiorama: Bool = false) {
+        self.pixarDiorama = pixarDiorama
+        let decoded = OBJECT_FILES.map { RgbaImage.load("sprites/\($0).png", preferPixar: pixarDiorama) }
         minimapObjects = decoded.map { Sprite($0.scaled(24 * HIRES_SCALE, 24 * HIRES_SCALE)) }
         let baseWalls = decoded[..<WALL_COUNT].map { $0.scaled(OBJ_PX, OBJ_PX) }
         sharedObjects = decoded[WALL_COUNT...].map { Sprite($0.scaled(OBJ_PX, OBJ_PX)) }
@@ -187,14 +331,16 @@ public final class HiResRenderer {
         var mmRepton: Sprite?
         var poses: [Sprite] = []
         for (i, name) in REPTON_FILES.enumerated() {
-            let raw = RgbaImage.load("sprites/\(name).png")
+            let raw = RgbaImage.load("sprites/\(name).png", preferPixar: pixarDiorama)
             if i == 10 { mmRepton = Sprite(raw.scaled(24 * HIRES_SCALE, 24 * HIRES_SCALE)) }
             poses.append(Sprite(raw.scaled(OBJ_PX, OBJ_PX)))
         }
         reptonPoses = poses
         minimapRepton = mmRepton!
 
-        func scaled(_ name: String) -> Sprite { Sprite(RgbaImage.load("sprites/\(name).png").scaled(OBJ_PX, OBJ_PX)) }
+        func scaled(_ name: String) -> Sprite {
+            Sprite(RgbaImage.load("sprites/\(name).png", preferPixar: pixarDiorama).scaled(OBJ_PX, OBJ_PX))
+        }
         eggCracked = scaled("egg_cracked")
         monsterStand = scaled("monster_standing")
         monsterLeft = scaled("monster_left_hand")
@@ -206,7 +352,7 @@ public final class HiResRenderer {
         finishedBanner = Sprite(fin.scaled(fin.w * HIRES_SCALE, fin.h * HIRES_SCALE))
 
         func pair(_ name: String) -> (Sprite, Sprite) {
-            let img = RgbaImage.load("sprites/\(name).png")
+            let img = RgbaImage.load("sprites/\(name).png", preferPixar: pixarDiorama)
             let mm = Sprite(img.scaled(24 * HIRES_SCALE, 24 * HIRES_SCALE))
             return (Sprite(img.scaled(OBJ_PX, OBJ_PX)), mm)
         }
@@ -220,6 +366,14 @@ public final class HiResRenderer {
         (r3Crown, r3MmCrown) = pair("r3_crown")
         (r3TimeCapsule, r3MmTimeCapsule) = pair("r3_time_capsule")
         (r3WallMirror, r3MmWallMirror) = pair("r3_wall_mirror")
+
+        if pixarDiorama {
+            cavernBackdrop = HiResDraw.makeCavernBackdrop()
+            contactShadow = HiResDraw.makeContactShadow()
+        } else {
+            cavernBackdrop = nil
+            contactShadow = nil
+        }
     }
 
     private func objectSprite(_ variant: Int, _ obj: Int) -> Sprite {
@@ -337,24 +491,55 @@ public final class HiResRenderer {
         let (vxU8, vyU8) = game.viewPos
         let vx = Int(Int8(bitPattern: vxU8)), vy = Int(Int8(bitPattern: vyU8))
         let clip = ClipRect(x0: VIEW_X0, y0: 0, x1: VIEW_X0 + PLAYFIELD_PX, y1: min(visibleRows, 32) * TILE_PX)
+        if pixarDiorama, let bg = cavernBackdrop, !game.isFlashingWhite {
+            HiResDraw.fillCavernBackdrop(&fb, bg, offX: vx * TILE_PX, offY: vy * TILE_PX, clip)
+        }
         let map = game.map
         let isR3 = game.isRepton3
         let v = Self.variantForColour(game.currentWallColour())
         func floorDiv4(_ a: Int) -> Int { a >= 0 ? a / 4 : -((-a + 3) / 4) }
+        func isWall(_ ox: Int, _ oy: Int) -> Bool {
+            guard (0 ..< 32).contains(ox) && (0 ..< 32).contains(oy) else { return true }
+            let o = map[oy * 32 + ox]
+            if isR3 {
+                return (o >= R3Obj.WALL && o <= R3Obj.WALL_SE)
+                    || (o >= R3Obj.FILLED_WALL && o <= R3Obj.FILLED_SE)
+                    || o == R3Obj.WALL_MIRROR
+            }
+            return o < UInt8(WALL_COUNT)
+        }
+        func needsShadow(_ obj: UInt8) -> Bool {
+            if isR3 {
+                return obj == R3Obj.ROCK || obj == R3Obj.DIAMOND || obj == R3Obj.EGG || obj == R3Obj.KEY
+                    || obj == R3Obj.SKULL || obj == R3Obj.CROWN || obj == R3Obj.TIME_CAPSULE
+            }
+            return obj == 0x1D || obj == 0x1E || obj == 0x1C || obj == 0x1B
+        }
         let oxMin = floorDiv4(vx) - 1, oxMax = floorDiv4(vx + 31) + 1
         let oyMin = floorDiv4(vy) - 1, oyMax = floorDiv4(vy + 31) + 1
+        let shadow = pixarDiorama ? contactShadow : nil
         for oy in oyMin ... oyMax {
             for ox in oxMin ... oxMax {
                 let sx = VIEW_X0 + (ox * 4 - vx) * TILE_PX
                 let sy = (oy * 4 - vy) * TILE_PX
                 let inside = (0 ..< 32).contains(ox) && (0 ..< 32).contains(oy)
+                let rawObj = inside ? map[oy * 32 + ox] : (isR3 ? R3Obj.WALL : 0x16)
+                if let sh = shadow, !isWall(ox, oy) {
+                    if isWall(ox, oy - 1) {
+                        HiResDraw.applyEdgeAO(&fb, sx, sy, OBJ_PX, 26, horizontal: false, clip)
+                    }
+                    if isWall(ox - 1, oy) {
+                        HiResDraw.applyEdgeAO(&fb, sx, sy, 26, OBJ_PX, horizontal: true, clip)
+                    }
+                    if needsShadow(rawObj) {
+                        sh.blitClipped(&fb, sx, sy, clip)
+                    }
+                }
                 if isR3 {
-                    let obj = inside ? map[oy * 32 + ox] : R3Obj.WALL
-                    r3ObjectSprite(v, obj)?.blitClipped(&fb, sx, sy, clip)
+                    r3ObjectSprite(v, rawObj)?.blitClipped(&fb, sx, sy, clip)
                 } else {
-                    let obj = inside ? map[oy * 32 + ox] : 0x16
-                    if obj >= 31 { continue }
-                    objectSprite(v, Int(obj)).blitClipped(&fb, sx, sy, clip)
+                    if rawObj >= 31 { continue }
+                    objectSprite(v, Int(rawObj)).blitClipped(&fb, sx, sy, clip)
                 }
             }
         }
@@ -364,6 +549,7 @@ public final class HiResRenderer {
         for (mx, my, wait) in game.activeMonsters() {
             let sx = VIEW_X0 + Int(Int8(bitPattern: mx &- vxU8)) * TILE_PX
             let sy = Int(Int8(bitPattern: my &- vyU8)) * TILE_PX
+            shadow?.blitClipped(&fb, sx, sy, clip)
             let sp = wait < 64 ? eggCracked : wait < hatchDone ? monsterStand : handRight ? monsterRight : monsterLeft
             sp.blitClipped(&fb, sx, sy, clip)
         }
@@ -371,12 +557,14 @@ public final class HiResRenderer {
             for (spx, spy, frame) in game.activeSpirits() {
                 let sx = VIEW_X0 + Int(Int8(bitPattern: spx &- vxU8)) * TILE_PX
                 let sy = Int(Int8(bitPattern: spy &- vyU8)) * TILE_PX
+                shadow?.blitClipped(&fb, sx, sy, clip)
                 (frame & 1 == 0 ? r3Spirit1 : r3Spirit2).blitClipped(&fb, sx, sy, clip)
             }
         }
         var hide = false
         if case let .dying(step, _) = game.mode, step >= 6 { hide = true }
         if !hide {
+            shadow?.blitClipped(&fb, VIEW_X0 + 14 * TILE_PX, 14 * TILE_PX, clip)
             reptonPoses[game.reptonPose & 15].blitClipped(&fb, VIEW_X0 + 14 * TILE_PX, 14 * TILE_PX, clip)
         }
     }

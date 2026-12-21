@@ -1,6 +1,6 @@
 ---
 title: Repton and Repton Two
-subtitle: macOS Native Edition, version 2.1
+subtitle: macOS Native Edition, version 2.2
 cover: ../02_bbc_repton1.png
 cover_alt: Repton 1, screen A, BBC picture
 palette: 00513A 168A62 DDF2EA

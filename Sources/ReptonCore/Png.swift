@@ -84,7 +84,14 @@ struct RgbaImage {
         return RgbaImage(w: w, h: h, px: rgba)
     }
 
-    static func load(_ relPath: String) -> RgbaImage {
+    static func load(_ relPath: String, preferPixar: Bool = false) -> RgbaImage {
+        if preferPixar, relPath.hasPrefix("sprites/") {
+            let filename = String(relPath.dropFirst("sprites/".count))
+            if let pixarData = AssetStore.tryBytes("sprites/pixar/\(filename)"),
+               let img = decodePNG(pixarData) {
+                return img
+            }
+        }
         guard let img = decodePNG(AssetStore.bytes(relPath)) else { fatalError("Bad picture assets/\(relPath)") }
         return img
     }

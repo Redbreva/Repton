@@ -14,7 +14,7 @@ shots() {   # game script frames frame:name ...
         mkdir -p "$home/Library/Application Support"
         cp -R "Tests/TraceScripts/$name.home" "$home/Library/Application Support/$folder"
     fi
-    local args=() s
+    local args=(--pixar) s
     for s in "$@"; do args+=(--png "${s%%:*}:docs/${s#*:}.png"); done
     HOME=$home "$TRACE" $game "Tests/TraceScripts/$name.txt" $frames assets $args >/dev/null
     rm -rf "$home"

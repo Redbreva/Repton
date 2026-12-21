@@ -1,4 +1,4 @@
-# Repton and Repton Two (macOS Native Edition) — v2.1
+# Repton and Repton Two (macOS Native Edition) — v2.2
 
 Mac versions of **Superior Software's *Repton*, *Repton 2* and *Repton 3*** (1985–1986) for the BBC Micro, built in Swift with **AppKit** and **AVFoundation**. They use no third-party code and download nothing.
 
@@ -43,13 +43,21 @@ Play with the **BBC Micro picture and sound**, or switch at any time to a **Hi-R
 
 | Release | What | Files |
 |---|---|---|
-| **v2.1** | Restyled function-key strip (this code): Repton.app and Repton Two.app | `Repton-v2.1-macOS-arm64.dmg` / `.zip` |
+| **v2.2** | Pixar miniature-diorama Hi-Res presentation (`Repton.app` & `Repton Two.app`), `BBCGameKit 1.1.0`, full-bleed `BBCIconMask` icons, animated Repton Two walk/climb | **This code** |
+| **v2.1** | Restyled function-key strip: Repton.app and Repton Two.app | `Repton-v2.1-macOS-arm64.dmg` / `.zip` |
 | **v2.0** | First native Swift apps | `Repton-v2.0-macOS-arm64.dmg` / `.zip` |
 | **v1.0** | The earlier Rust apps, under the same names | `Repton-v1.0-Rust-macOS-arm64.zip` |
 
 Both are on the [Releases](../../releases) page. The apps need a Mac with Apple silicon and macOS 14 or later. They are ad hoc signed, not notarised: the first time, right-click each app and choose **Open** (or allow it in **System Settings › Privacy & Security**).
 
-## What's New in v2.1
+## What's New in v2.2
+
+- **Pixar miniature-diorama Hi-Res mode (`F12`)**: Native `192×192` diorama art overlay in `assets/sprites/pixar/` — tactile clay brickwork (still cleanly tinted per level colour on Repton 1/3 screens), golden sandstone masonry, pebbled umber earth, emerald moss lattice, organic mossy granite boulders, faceted sapphire crystal diamonds, cast-iron brass safes, speckled dinosaur eggs (with glowing peeking eyes when cracked), glowing ivory skulls, turquoise lantern wisps, and matte-velvet storybook placeholder characters (disk-first drop-in for future 3D sprite sheets via `tools/extract_pixar_repton_sheets.py`).
+- **Diorama depth & lighting**: Scrolled recessed cavern flagstone backdrop, directional wall-edge ambient occlusion shadows, soft character/prop contact shadows, radial glowing meteors, carved brushed-gold relief jigsaw pieces, and **full 4-frame walk + 2-frame climb animation in Repton Two**.
+- **Full-bleed `BBCIconMask` App Icons**: Both `Repton.app` and `Repton Two.app` now use cohesive edge-to-edge miniature-diorama macOS squircle icons (no thick border rings or oversized `"2"` text).
+- **100% proof-compatible**: All 19 original Rust-v1.0 proof scripts still run unchanged (`pixarDiorama: false`), plus 2 new `PixarDioramaTests` confirming identical gameplay state and audio under diorama mode.
+
+## What Was New in v2.1
 
 - **Restyled function-key strip**, in both games, to match the other games in the series (Manic Miner, Sentinel): red bevelled keys with rounded corners on a dark bar, the key name in cream and its labels in white. A key that is on (Sound, Music, Full screen, Hi-Res, the screen you are on) is blue, and a key that can't be used is dimmed.
 - **Updated gallery**, showing the new strip.

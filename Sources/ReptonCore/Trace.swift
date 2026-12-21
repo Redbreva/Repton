@@ -194,7 +194,7 @@ final class TraceHost: DriverHost {
 public enum Trace {
     /// Run Repton for `frames` frames. HOME must point at an empty folder.
     /// `onFrame`, if given, is handed each frame's number, picture, width and height after it is drawn.
-    public static func runRepton(script text: String, frames: Int,
+    public static func runRepton(script text: String, frames: Int, pixarDiorama: Bool = false,
                                  onFrame: ((Int, [UInt32], Int, Int) -> Void)? = nil) -> [String] {
         let script = TraceScript(text)
         let state = ScriptState()
@@ -202,7 +202,7 @@ public enum Trace {
         let host = TraceHost()
         host.state = state
         let pad = Pad(reader: { [unowned state] in state.pad })
-        let drv = ReptonDriver(audio: sink, pad: pad, host: host)
+        let drv = ReptonDriver(audio: sink, pad: pad, host: host, pixarDiorama: pixarDiorama)
         let synth = BbcSoundState(sampleRate: 48_000)
         var synthHires = false
         var lines: [String] = []
@@ -239,7 +239,7 @@ public enum Trace {
 
     /// Run Repton Two for `frames` frames. HOME must point at an empty folder. With `fixes`
     /// false it runs exactly as v1.0 did; true turns on the 2.0 changes (backing out when stuck).
-    public static func runReptonTwo(script text: String, frames: Int, fixes: Bool = false,
+    public static func runReptonTwo(script text: String, frames: Int, fixes: Bool = false, pixarDiorama: Bool = false,
                                     onFrame: ((Int, [UInt32], Int, Int) -> Void)? = nil) -> [String] {
         let script = TraceScript(text)
         let state = ScriptState()
@@ -247,7 +247,7 @@ public enum Trace {
         let host = TraceHost()
         host.state = state
         let pad = Pad(reader: { [unowned state] in state.pad })
-        let drv = ReptonTwoDriver(audio: sink, pad: pad, host: host)
+        let drv = ReptonTwoDriver(audio: sink, pad: pad, host: host, pixarDiorama: pixarDiorama)
         drv.game.backOutWhenStuck = fixes
         let synth = BbcSoundState(sampleRate: 48_000)
         var synthHires = false
