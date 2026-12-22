@@ -120,7 +120,7 @@ On a Mac keyboard you may need **fn** for function keys; clicking the strip’s 
 
 ## Xbox and PlayStation Controllers
 
-Connect a DualSense or Xbox controller by Bluetooth or USB — the game switches to it automatically and updates button hints on the strip (**F9** toggles between controller and keyboard). If a controller disconnects mid-game, keyboard control remains active immediately.
+Connect a DualSense or Xbox controller by Bluetooth or USB — the game switches to it automatically and updates button hints on the strip (**F9** toggles between controller and keyboard). If a controller disconnects mid-game, the game pauses on the status screen; press **Space** to carry on with the keyboard, or reconnect it first.
 
 | Action | Xbox | PlayStation |
 |---|---|---|

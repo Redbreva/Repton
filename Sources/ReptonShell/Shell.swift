@@ -13,12 +13,23 @@ import ReptonCore
 public protocol GameDriver: AnyObject {
     func frame(_ inp: FrameInput)
     var showingHiRes: Bool { get }
+    /// In play, where F2 pauses by opening the status screen; and on that screen, where F1 carries on.
+    var isPlaying: Bool { get }
+    var onStatusScreen: Bool { get }
+    var pad: Pad { get }
     var fbLo: [UInt32] { get }
     var fbHi: [UInt32] { get }
 }
 
-extension ReptonDriver: GameDriver {}
-extension ReptonTwoDriver: GameDriver {}
+extension ReptonDriver: GameDriver {
+    public var isPlaying: Bool { game.mode == .playing }
+    public var onStatusScreen: Bool { game.mode == .status }
+}
+
+extension ReptonTwoDriver: GameDriver {
+    public var isPlaying: Bool { game.mode == .playing }
+    public var onStatusScreen: Bool { game.mode == .status }
+}
 
 public struct ShellConfig {
     public var title: String
@@ -238,7 +249,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, Driv
         let gameItem = NSMenuItem()
         main.addItem(gameItem)
         let gameMenu = NSMenu(title: "Game")
-        gameMenu.addItem(withTitle: "Pause / Resume (F2)", action: #selector(menuPause), keyEquivalent: "p")
+        gameMenu.addItem(withTitle: "Pause / Resume (F2 / F1)", action: #selector(menuPause), keyEquivalent: "p")
         gameMenu.addItem(withTitle: "Return to Title (Esc)", action: #selector(menuTitle), keyEquivalent: "")
         gameItem.submenu = gameMenu
         let viewItem = NSMenuItem()
@@ -250,7 +261,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, Driv
         NSApp.mainMenu = main
     }
 
-    @objc func menuPause() { pressed.append(.f2) }
+    @objc func menuPause() {
+        if driver.isPlaying { pressed.append(.f2) } else if driver.onStatusScreen { pressed.append(.f1) }
+    }
     @objc func menuTitle() { pressed.append(.escape) }
     @objc func menuFullScreen() { window.toggleFullScreen(nil) }
 
@@ -273,12 +286,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, Driv
     private func runFrame() {
         controllerMonitor.refreshController()
         let hasPad = controllerMonitor.hasController
-        if hasPad && !lastPadConnected && !controllerSession.isJoystickActive {
+        // The first connection picks the controller; after a drop-out the session goes back to it itself
+        if hasPad && !lastPadConnected && !controllerSession.preferredJoystick {
             controllerSession.selectMode(.joystick)
         }
         let prevLow = controllerSession.showLowBatteryBanner
-        let tick = controllerSession.tick(dt: 0.02, isPlaying: true, isPaused: false, allowBatteryPopup: true)
+        let tick = controllerSession.tick(dt: 0.02, isPlaying: driver.isPlaying && driver.pad.useController,
+                                          isPaused: driver.onStatusScreen, allowBatteryPopup: true)
         if tick.shouldAutoPause {
+            pressed.append(.f2)   // the status screen is Repton's pause
+            toastText = "CONTROLLER DISCONNECTED - PRESS SPACE TO CARRY ON"
+            toastTimer = 8
+            toastAccent = NSColor.systemOrange.cgColor
+        } else if tick.modeChanged && !tick.didReconnect {
             toastText = "CONTROLLER DISCONNECTED"
             toastTimer = 4.5
             toastAccent = NSColor.systemOrange.cgColor
