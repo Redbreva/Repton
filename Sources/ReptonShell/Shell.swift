@@ -130,9 +130,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, Driv
     private lazy var controllerSession = BBCControllerSession(
         monitor: controllerMonitor,
         allowedModes: [.keys, .joystick],
-        defaultsKey: "repton.controlMode"
+        defaultsKey: "repton.controlMode",
+        selectsControllerOnConnect: true
     )
-    private var lastPadConnected = false
     private var toastLayer: CATextLayer?
     private var toastText: String?
     private var toastTimer: Double = 0
@@ -285,11 +285,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, Driv
 
     private func runFrame() {
         controllerMonitor.refreshController()
-        let hasPad = controllerMonitor.hasController
-        // The first connection picks the controller; after a drop-out the session goes back to it itself
-        if hasPad && !lastPadConnected && !controllerSession.preferredJoystick {
-            controllerSession.selectMode(.joystick)
-        }
         let prevLow = controllerSession.showLowBatteryBanner
         let tick = controllerSession.tick(dt: 0.02, isPlaying: driver.isPlaying && driver.pad.useController,
                                           isPaused: driver.onStatusScreen, allowBatteryPopup: true)
@@ -302,7 +297,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, Driv
             toastText = "CONTROLLER DISCONNECTED"
             toastTimer = 4.5
             toastAccent = NSColor.systemOrange.cgColor
-        } else if tick.didReconnect {
+        } else if tick.didReconnect && tick.afterDropOut {
             toastText = "CONTROLLER RECONNECTED"
             toastTimer = 3.0
             toastAccent = NSColor.systemGreen.cgColor
@@ -315,7 +310,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, Driv
             toastTimer = max(0, toastTimer - 0.02)
             if toastTimer == 0 { toastText = nil }
         }
-        lastPadConnected = hasPad
 
         var inp = FrameInput()
         inp.down = down
