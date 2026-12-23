@@ -43,7 +43,7 @@ Play with the **BBC Micro picture and sound**, or switch at any time to a **Hi-R
 
 | Release | What | Files |
 |---|---|---|
-| **v2.2** | Pixar miniature-diorama Hi-Res presentation (`Repton.app` & `Repton Two.app`), `BBCGameKit 1.1.0`, full-bleed `BBCIconMask` icons, animated Repton Two walk/climb | **This code** |
+| **v2.2** | New Hi-Res scenery, Repton Two animation and controller pause (this code) | `Repton-v2.2-macOS-arm64.dmg` / `.zip` |
 | **v2.1** | Restyled function-key strip: Repton.app and Repton Two.app | `Repton-v2.1-macOS-arm64.dmg` / `.zip` |
 | **v2.0** | First native Swift apps | `Repton-v2.0-macOS-arm64.dmg` / `.zip` |
 | **v1.0** | The earlier Rust apps, under the same names | `Repton-v1.0-Rust-macOS-arm64.zip` |
@@ -52,10 +52,13 @@ Both are on the [Releases](../../releases) page. The apps need a Mac with Apple 
 
 ## What's New in v2.2
 
-- **Pixar miniature-diorama Hi-Res mode (`F12`)**: Native `192×192` diorama art overlay in `assets/sprites/pixar/` — tactile clay brickwork (still cleanly tinted per level colour on Repton 1/3 screens), golden sandstone masonry, pebbled umber earth, emerald moss lattice, organic mossy granite boulders, faceted sapphire crystal diamonds, cast-iron brass safes, speckled dinosaur eggs (with glowing peeking eyes when cracked), glowing ivory skulls, turquoise lantern wisps, and matte-velvet storybook placeholder characters (disk-first drop-in for future 3D sprite sheets via `tools/extract_pixar_repton_sheets.py`).
-- **Diorama depth & lighting**: Scrolled recessed cavern flagstone backdrop, directional wall-edge ambient occlusion shadows, soft character/prop contact shadows, radial glowing meteors, carved brushed-gold relief jigsaw pieces, and **full 4-frame walk + 2-frame climb animation in Repton Two**.
-- **Full-bleed `BBCIconMask` App Icons**: Both `Repton.app` and `Repton Two.app` now use cohesive edge-to-edge miniature-diorama macOS squircle icons (no thick border rings or oversized `"2"` text).
-- **100% proof-compatible**: All 19 original Rust-v1.0 proof scripts still run unchanged (`pixarDiorama: false`), plus 2 new `PixarDioramaTests` confirming identical gameplay state and audio under diorama mode.
+- **New Hi-Res scenery (`F12`)**: walls, earth, rocks, diamonds, safes, eggs, skulls and spirits redrawn in a miniature-diorama style, on a stone cavern backdrop with soft shadows. The walls keep each level's colours. Repton and the monsters keep their v2.1 look for now.
+- **Repton Two**: Repton walks and climbs with full animation in Hi-Res, with new meteors and jigsaw pieces.
+- **Losing the controller pauses the game** on the status screen, and a message says when it has reconnected; `Space` carries on.
+- **Low-battery warning** for the controller.
+- **New app icons** for both games.
+
+The games play exactly as before: all 19 proof scripts give the same results, and new tests check that the Hi-Res scenery changes neither play nor sound.
 
 ## What Was New in v2.1
 
@@ -102,7 +105,7 @@ It is built from `docs/guide/Repton_UserGuide.md` by `python3 docs/guide/build_g
 ```bash
 ./run_tests.sh          # the proof tests (about 5 minutes)
 ./bundle_apps.sh        # ~/Developer/Builds/Repton/Repton.app and Repton Two.app
-./package_release.sh 2.1   # dist/Repton-v2.0-macOS-arm64.dmg and .zip, with both apps
+./package_release.sh 2.2   # dist/Repton-v2.2-macOS-arm64.dmg and .zip, with both apps
 ```
 
 Everything builds outside iCloud Drive, in `~/Developer/Builds/Repton`. `docs/make_gallery.sh` renders the gallery pictures from the proof scripts with `repton-trace --png`.
