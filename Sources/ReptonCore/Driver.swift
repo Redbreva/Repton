@@ -70,6 +70,11 @@ public final class ReptonDriver {
     /// True when the last frame drew the Hi-Res picture (fbHi, HIRES_W x HIRES_H), else fbLo.
     public var showingHiRes: Bool { hiresMode }
 
+    public func setHiRes(_ on: Bool) {
+        hiresMode = on
+        audio.setHires(on)
+    }
+
     public func frame(_ inp: FrameInput) {
         let fullscreen = inp.fullscreen
         if inp.cmdFPressed {
@@ -185,8 +190,7 @@ public final class ReptonDriver {
         case .toggleController: pad.toggleMode()
         case .toggleFullscreen: host?.toggleFullscreen()
         case .toggleHiRes:
-            hiresMode.toggle()
-            audio.setHires(hiresMode)
+            setHiRes(!hiresMode)
         default: game.handleStripAction(action, audio)
         }
     }

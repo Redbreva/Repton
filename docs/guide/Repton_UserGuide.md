@@ -1,6 +1,6 @@
 ---
 title: Repton and Repton Two
-subtitle: macOS Native Edition — Version 2.2
+subtitle: macOS Native Edition — Version 2.3
 cover: ../05_hires_prelude.png
 cover_alt: Repton 3 Prelude in Hi-Res mode
 palette: 00513A 168A62 DDF2EA
@@ -134,7 +134,7 @@ On the password screen, the D-pad picks the screen and pack, **A / Cross** start
 
 # Display, Audio & Saves
 
-- **BBC vs. Hi-Res (F12):** Switch at any time, even mid-screen, between the original 4-colour BBC Micro display with chip sound and music, and the Hi-Res drawn sprites with softer modern sounds.
+- **BBC vs. Hi-Res (F12):** Switch at any time, even mid-screen, between the original 4-colour BBC Micro display with chip sound and music, and the Hi-Res drawn sprites with softer modern sounds. The first time you play, each game starts in the BBC picture; after that it starts in whichever you used last.
 - **Mouse Support:** Click any function-key button, click a screen row in Repton’s password list, or click game and pack tabs in Hi-Res.
 - **Window & Full Screen:** Resize freely with locked aspect ratio; press **F10**, **⌘F**, or the green window button for full screen.
 - **Saves:** Repton saves progress and high scores in `~/Library/Application Support/Repton`, and Repton Two saves its world in `~/Library/Application Support/Repton Two`.

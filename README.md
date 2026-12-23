@@ -1,4 +1,4 @@
-# Repton and Repton Two (macOS Native Edition) — v2.2
+# Repton and Repton Two (macOS Native Edition) — v2.3
 
 Mac versions of **Superior Software's *Repton*, *Repton 2* and *Repton 3*** (1985–1986) for the BBC Micro, built in Swift with **AppKit** and **AVFoundation**. They use no third-party code and download nothing.
 
@@ -43,14 +43,24 @@ Play with the **BBC Micro picture and sound**, or switch at any time to a **Hi-R
 
 | Release | What | Files |
 |---|---|---|
-| **v2.2** | New Hi-Res scenery, Repton Two animation and controller pause (this code) | `Repton-v2.2-macOS-arm64.dmg` / `.zip` |
+| **v2.3** | Standard window and a remembered display (this code) | `Repton-v2.3-macOS-arm64.dmg` / `.zip` |
+| **v2.2** | New Hi-Res scenery, Repton Two animation and controller pause | `Repton-v2.2-macOS-arm64.dmg` / `.zip` |
 | **v2.1** | Restyled function-key strip: Repton.app and Repton Two.app | `Repton-v2.1-macOS-arm64.dmg` / `.zip` |
 | **v2.0** | First native Swift apps | `Repton-v2.0-macOS-arm64.dmg` / `.zip` |
 | **v1.0** | The earlier Rust apps, under the same names | `Repton-v1.0-Rust-macOS-arm64.zip` |
 
 Both are on the [Releases](../../releases) page. The apps need a Mac with Apple silicon and macOS 14 or later. They are ad hoc signed, not notarised: the first time, right-click each app and choose **Open** (or allow it in **System Settings › Privacy & Security**).
 
-## What's New in v2.2
+## What's New in v2.3
+
+- **Both windows match the other games in the series**: they open at the same size, larger on a big screen, keep their shape and stop shrinking at 640 × 520.
+- **Each game remembers your display**: it starts in the BBC picture the first time, then in whichever you last chose with `F12`.
+- **The picture fills a 4:3 screen**, as on the BBC: about 7% wider than before.
+- **Updated gallery**, showing the new shape.
+
+The games are unchanged.
+
+## What Was New in v2.2
 
 - **New Hi-Res scenery (`F12`)**: walls, earth, rocks, diamonds, safes, eggs, skulls and spirits redrawn in a miniature-diorama style, on a stone cavern backdrop with soft shadows. The walls keep each level's colours. Repton and the monsters keep their v2.1 look for now.
 - **Repton Two**: Repton walks and climbs with full animation in Hi-Res, with new meteors and jigsaw pieces.
@@ -105,7 +115,7 @@ It is built from `docs/guide/Repton_UserGuide.md` by `python3 docs/guide/build_g
 ```bash
 ./run_tests.sh          # the proof tests (about 5 minutes)
 ./bundle_apps.sh        # ~/Developer/Builds/Repton/Repton.app and Repton Two.app
-./package_release.sh 2.2   # dist/Repton-v2.2-macOS-arm64.dmg and .zip, with both apps
+./package_release.sh 2.3   # dist/Repton-v2.3-macOS-arm64.dmg and .zip, with both apps
 ```
 
 Everything builds outside iCloud Drive, in `~/Developer/Builds/Repton`. `docs/make_gallery.sh` renders the gallery pictures from the proof scripts with `repton-trace --png`.

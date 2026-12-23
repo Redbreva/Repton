@@ -14,6 +14,7 @@ import ReptonCore
 public protocol GameDriver: AnyObject {
     func frame(_ inp: FrameInput)
     var showingHiRes: Bool { get }
+    func setHiRes(_ on: Bool)
     /// In play, where F2 pauses by opening the status screen; and on that screen, where F1 carries on.
     var isPlaying: Bool { get }
     var onStatusScreen: Bool { get }
@@ -197,6 +198,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, Driv
         }
 
         driver = make(audio, self)
+        // Classic the first time the game is run, then the display last chosen
+        if UserDefaults.standard.bool(forKey: "hiresMode") { driver.setHiRes(true) }
         let l = view.displayLink(target: self, selector: #selector(tick(_:)))
         l.add(to: .main, forMode: .common)
         link = l
@@ -320,7 +323,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, Driv
         cmdF = false
         cmdV = false
         clickLatched = false
+        let wasHiRes = driver.showingHiRes
         driver.frame(inp)
+        if driver.showingHiRes != wasHiRes { UserDefaults.standard.set(!wasHiRes, forKey: "hiresMode") }
     }
 
     /// The standard 1024 x 832 frame fitted to the view with black bars. The 960 x 832 frame buffer

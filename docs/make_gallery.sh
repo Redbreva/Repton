@@ -18,7 +18,8 @@ shots() {   # game script frames frame:name ...
     for s in "$@"; do args+=(--png "${s%%:*}:docs/${s#*:}.png"); done
     HOME=$home "$TRACE" $game "Tests/TraceScripts/$name.txt" $frames assets $args >/dev/null
     rm -rf "$home"
-    for s in "$@"; do sips -Z 1024 "docs/${s#*:}.png" >/dev/null; done
+    # The 960 x 832 picture fills the window's 1024 x 832 frame
+    for s in "$@"; do sips -z 832 1024 "docs/${s#*:}.png" >/dev/null; done
 }
 shots repton  smoke    1200 100:01_bbc_status 500:02_bbc_repton1 650:03_bbc_map 1150:04_hires_status
 shots repton  walk_r3  7000 600:05_hires_prelude 6000:06_hires_level_select 6600:07_hires_toccata 6900:08_hires_map
