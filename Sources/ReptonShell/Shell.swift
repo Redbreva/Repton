@@ -4,6 +4,7 @@
 
 import AppKit
 import AVFoundation
+import BBCAppShell
 import BBCController
 import os
 import QuartzCore
@@ -133,6 +134,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, Driv
         defaultsKey: "repton.controlMode",
         selectsControllerOnConnect: true
     )
+    private let picture = CALayer()
     private var toastLayer: CATextLayer?
     private var toastText: String?
     private var toastTimer: Double = 0
@@ -158,24 +160,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, Driv
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         buildMenu()
-        let size = NSSize(width: WIN_W, height: WIN_H)
-        window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
-                          styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-        window.title = config.title
-        window.contentAspectRatio = size
-        window.contentMinSize = NSSize(width: size.width * 0.5, height: size.height * 0.5)
-        window.collectionBehavior = [.fullScreenPrimary]
-        window.backgroundColor = .black
-        window.delegate = self
-        window.acceptsMouseMovedEvents = true
-        window.center()
+        // The collection's standard frame: a 1024 x 768 picture over the 64-high key strip
+        window = BBCAppShell.makeWindow(BBCWindowConfig(title: config.title), delegate: self)
 
-        view = GameView(frame: NSRect(origin: .zero, size: size))
+        view = GameView(frame: NSRect(origin: .zero, size: window.contentLayoutRect.size))
         view.owner = self
         view.wantsLayer = true
         view.layer?.backgroundColor = NSColor.black.cgColor
-        view.layer?.contentsGravity = .resizeAspect
-        view.layer?.magnificationFilter = .nearest
+        picture.contentsGravity = .resize
+        view.layer?.addSublayer(picture)
         view.autoresizingMask = [.width, .height]
         window.contentView = view
         let toast = CATextLayer()
@@ -330,21 +323,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, Driv
         driver.frame(inp)
     }
 
-    /// v1.0's map_mouse_to_fb: the picture is fitted to the view with black bars.
+    /// The standard 1024 x 832 frame fitted to the view with black bars. The 960 x 832 frame buffer
+    /// fills it: a full BBC screen shown at 4:3, a fifteenth wider than square pixels.
+    private func frameRect(_ size: CGSize) -> CGRect {
+        let k = min(size.width / 1024, size.height / 832)
+        return CGRect(x: (size.width - 1024 * k) / 2, y: (size.height - 832 * k) / 2, width: 1024 * k, height: 832 * k)
+    }
+
+    /// A point in the view, in frame-buffer pixels.
     private func mapMouse(_ p: CGPoint, _ size: CGSize) -> (Float, Float)? {
-        let w = Float(size.width), h = Float(size.height)
-        if w <= 0 || h <= 0 { return nil }
-        let bufAspect = Float(WIN_W) / Float(WIN_H), winAspect = w / h
-        var ox: Float = 0, oy: Float = 0, rw = w, rh = h
-        if bufAspect > winAspect {
-            rh = w / bufAspect
-            oy = (h - rh) * 0.5
-        } else {
-            rw = h * bufAspect
-            ox = (w - rw) * 0.5
-        }
-        let fx = (Float(p.x) - ox) * (Float(WIN_W) / rw)
-        let fy = (Float(p.y) - oy) * (Float(WIN_H) / rh)
+        let r = frameRect(size)
+        if r.width <= 0 || r.height <= 0 { return nil }
+        let fx = Float((p.x - r.minX) / r.width) * Float(WIN_W)
+        let fy = Float((p.y - r.minY) / r.height) * Float(WIN_H)
         return fx >= 0 && fx < Float(WIN_W) && fy >= 0 && fy < Float(WIN_H) ? (fx, fy) : nil
     }
 
@@ -360,8 +351,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, Driv
         else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        view.layer?.magnificationFilter = hi ? .linear : .nearest
-        view.layer?.contents = img
+        picture.frame = frameRect(view.bounds.size)
+        picture.contents = img
         if let toast = toastLayer {
             if let text = toastText {
                 let attrs: [NSAttributedString.Key: Any] = [

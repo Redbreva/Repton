@@ -25,6 +25,7 @@ let package = Package(
             name: "ReptonShell",
             dependencies: [
                 "ReptonCore",
+                .product(name: "BBCAppShell", package: "BBCGameKit"),
                 .product(name: "BBCController", package: "BBCGameKit"),
             ],
             path: "Sources/ReptonShell",
