@@ -3,10 +3,12 @@
 // out when stuck). Each --png saves the picture drawn on that frame (docs/make_gallery.sh uses it).
 // Run it with HOME set to an empty folder so no real saves are read or written.
 
+import BBCFrame
 import CoreGraphics
 import Foundation
 import ImageIO
 import ReptonCore
+import ReptonShell
 
 var fixes = false
 var pixar = false
@@ -30,8 +32,8 @@ guard args.count >= 4, let frames = Int(args[3]),
 }
 AssetStore.root = URL(fileURLWithPath: args.count > 4 ? args[4] : "assets")
 
-/// Writes a 0x00RRGGBB picture as a PNG.
-func writePNG(_ px: [UInt32], _ w: Int, _ h: Int, _ path: String) {
+/// Writes a 0x00RRGGBB picture as a PNG the shape of the app's window, with the app's key strip over the one in it.
+func writePNG(_ px: [UInt32], _ w: Int, _ h: Int, _ strip: StripState, _ hover: Int?, _ path: String) {
     var bytes = [UInt8](repeating: 255, count: w * h * 4)
     for i in 0 ..< w * h {
         let v = px[i]
@@ -43,7 +45,16 @@ func writePNG(_ px: [UInt32], _ w: Int, _ h: Int, _ path: String) {
         CGContext(data: buf.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
                   space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)?.makeImage()
     }
-    guard let img = ctx,
+    let page = CGContext(data: nil, width: 2048, height: 1664, bitsPerComponent: 8, bytesPerRow: 0,
+                         space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+    if let ctx {
+        page?.interpolationQuality = w > 1000 ? .high : .none
+        page?.draw(ctx, in: CGRect(x: 0, y: 0, width: 2048, height: 1664))
+    }
+    if let keys = StripPicture().image(StripLook(keys: stripKeys(strip), hover: hover), width: 2048) {
+        page?.draw(keys, in: CGRect(x: 0, y: 0, width: 2048, height: 128))
+    }
+    guard let img = page?.makeImage(),
           let dest = CGImageDestinationCreateWithURL(URL(fileURLWithPath: path) as CFURL, "public.png" as CFString, 1, nil)
     else {
         FileHandle.standardError.write(Data("cannot write \(path)\n".utf8))
@@ -53,8 +64,8 @@ func writePNG(_ px: [UInt32], _ w: Int, _ h: Int, _ path: String) {
     CGImageDestinationFinalize(dest)
 }
 
-let hook: ((Int, [UInt32], Int, Int) -> Void)? = shots.isEmpty ? nil : { f, px, w, h in
-    if let out = shots[f] { writePNG(px, w, h, out) }
+let hook: ((Int, [UInt32], Int, Int, StripState, Int?) -> Void)? = shots.isEmpty ? nil : { f, px, w, h, strip, hover in
+    if let out = shots[f] { writePNG(px, w, h, strip, hover, out) }
 }
 let lines: [String]
 switch args[1] {

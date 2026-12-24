@@ -96,6 +96,8 @@ let R2_SKULLS_TRANSPORTERS = [(9, 1), (9, 5)]
 
 public final class Repton2Game {
     public var screen = BbcScreen()
+    /// The app's title, in the block letters the other games use; without it, v1.0's brick one (see ReptonGame).
+    let blockTitle: Bool
     public var mode = R2Mode.status
 
     public var screens: [R2ScreenState] = []
@@ -140,14 +142,15 @@ public final class Repton2Game {
     public var backOutWhenStuck = true
 
     /// A fresh world, then the saved one if there is a save, on the status screen.
-    public convenience init() {
-        self.init(fresh: ())
+    public convenience init(blockTitle: Bool = false) {
+        self.init(fresh: (), blockTitle: blockTitle)
         _ = loadWorldFromDisk()
         renderStatusScreen()
     }
 
     /// v1.0's build_fresh_world.
-    init(fresh: ()) {
+    init(fresh: (), blockTitle: Bool = false) {
+        self.blockTitle = blockTitle
         var built: [R2ScreenState] = r2DecodeAllScreens().enumerated().map { sidx, raw in
             var tiles = raw
             var spirits: [R2Spirit] = []
@@ -1082,10 +1085,7 @@ public final class Repton2Game {
         drawRepton()
     }
 
-    public func renderStatusScreen() {
-        recomputeGlobalCounters()
-        screen.clear()
-        screen.resetDefaultPalette()
+    private func drawBrickTitle() {
         screen.drawReptonLogoShifted(1, 1)
         // The yellow "2" in columns 30 and 31.
         screen.drawRawCell(30, 1, [0x70, 0x70, 0x70, 0x70, 0x00, 0x00, 0x00, 0x00])
@@ -1098,6 +1098,17 @@ public final class Repton2Game {
         screen.drawRawCell(31, 4, [UInt8](repeating: 0x00, count: 8))
         screen.drawRawCell(30, 5, [0x60, 0x60, 0x60, 0x60, 0x70, 0x70, 0x70, 0x70])
         screen.drawRawCell(31, 5, [0x00, 0x00, 0x00, 0x00, 0xF0, 0xF0, 0xF0, 0xF0])
+    }
+
+    public func renderStatusScreen() {
+        recomputeGlobalCounters()
+        screen.clear()
+        screen.resetDefaultPalette()
+        if blockTitle {
+            screen.drawBlockTitle("REPTON 2", 2, rows: [1, 1, 1, 2, 2, 2, 3, 3])
+        } else {
+            drawBrickTitle()
+        }
 
         screen.colourMask = 0xF0
         screen.writeStr(5, 8, "REPTON 2 - WORLD QUEST")

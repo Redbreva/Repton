@@ -6,6 +6,7 @@ import AppKit
 import AVFoundation
 import BBCAppShell
 import BBCController
+import BBCFrame
 import os
 import QuartzCore
 import ReptonCore
@@ -21,6 +22,8 @@ public protocol GameDriver: AnyObject {
     var pad: Pad { get }
     var fbLo: [UInt32] { get }
     var fbHi: [UInt32] { get }
+    var strip: StripState { get }
+    var stripHover: Int? { get }
 }
 
 extension ReptonDriver: GameDriver {
@@ -61,6 +64,34 @@ public enum Shell {
         app.delegate = delegate
         app.run()
         exit(0)
+    }
+}
+
+/// The strip's keys, worded as in the other games of the series.
+public func stripKeys(_ st: StripState) -> [StripKey] {
+    buildButtons(st).map { b in
+        var key = StripKey(label: b.keyCap, title: b.label1.uppercased(), status: b.label2.uppercased(),
+                           state: !b.enabled ? .dim : b.activeOn ? .on : .normal)
+        // The PlayStation button shapes of the frame buffer's font
+        for (code, shape) in [("\u{01}", "✕"), ("\u{02}", "○"), ("\u{03}", "△"), ("\u{04}", "□")] {
+            key.status = key.status.replacingOccurrences(of: code, with: shape)
+        }
+        switch b.action {
+        case .playSpace where st.inGame:
+            key.status = ""
+            key.state = .on
+        case .toggleController:
+            key.title = "CONTROL"
+            key.status = st.controllerConnected && st.useController ? "JOYSTICK" : "KEYS"
+        case .toggleFullscreen:
+            key.title = "FULLSCRN"
+            key.status = ""
+        case .toggleHiRes:
+            key.title = "HI-RES"
+            key.status = st.hires ? "ON" : "OFF"
+        default: break
+        }
+        return key
     }
 }
 
@@ -136,6 +167,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, Driv
         selectsControllerOnConnect: true
     )
     private let picture = CALayer()
+    private let stripLayer = CALayer()
+    private let stripPicture = StripPicture()
     private var toastLayer: CATextLayer?
     private var toastText: String?
     private var toastTimer: Double = 0
@@ -170,6 +203,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, Driv
         view.layer?.backgroundColor = NSColor.black.cgColor
         picture.contentsGravity = .resize
         view.layer?.addSublayer(picture)
+        stripLayer.contentsGravity = .resize
+        view.layer?.addSublayer(stripLayer)
         view.autoresizingMask = [.width, .height]
         window.contentView = view
         let toast = CATextLayer()
@@ -358,6 +393,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, Driv
         CATransaction.setDisableActions(true)
         picture.frame = frameRect(view.bounds.size)
         picture.contents = img
+        // The strip over the bottom of the picture, on whole pixels so its lettering stays sharp
+        let scale = window.backingScaleFactor, frame = picture.frame
+        let left = (frame.minX * scale).rounded(), top = ((frame.minY + frame.width * 0.75) * scale).rounded()
+        let right = (frame.maxX * scale).rounded(), bottom = (frame.maxY * scale).rounded()
+        stripLayer.frame = CGRect(x: left / scale, y: top / scale, width: (right - left) / scale, height: (bottom - top) / scale)
+        stripLayer.contents = stripPicture.image(StripLook(keys: stripKeys(driver.strip), hover: driver.stripHover),
+                                                 width: Int(right - left))
         if let toast = toastLayer {
             if let text = toastText {
                 let attrs: [NSAttributedString.Key: Any] = [

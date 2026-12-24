@@ -346,8 +346,9 @@ public final class HiResRenderer {
         monsterLeft = scaled("monster_left_hand")
         monsterRight = scaled("monster_right_hand")
 
-        let logo = RgbaImage.load("screens/repton_logo.png")
-        logoBanner = Sprite(logo.scaled(logo.w * HIRES_SCALE, logo.h * HIRES_SCALE))
+        // The traces are compared with v1.0, so they keep its picture.
+        let logo = RgbaImage.load(pixarDiorama ? "screens/repton_title.png" : "screens/repton_logo.png")
+        logoBanner = Sprite(logo.scaled(768 * HIRES_SCALE, 192 * HIRES_SCALE))
         let fin = RgbaImage.load("screens/repton_finished.png")
         finishedBanner = Sprite(fin.scaled(fin.w * HIRES_SCALE, fin.h * HIRES_SCALE))
 

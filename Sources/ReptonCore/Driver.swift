@@ -58,13 +58,17 @@ public final class ReptonDriver {
     public var fbHi: [UInt32] = []
     private var prevMouseDown = false
     private var flashBtn: (Int, UInt8)?
+    /// What the last frame's key strip showed, and the button under the mouse or just pressed. The app draws
+    /// its own strip from these over the one in the frame buffer, which stays as the trace knows it.
+    public private(set) var strip = StripState()
+    public private(set) var stripHover: Int?
 
     public init(audio: SoundSink, pad: Pad = Pad(), host: DriverHost? = nil, pixarDiorama: Bool = false) {
         self.audio = audio
         self.pad = pad
         self.host = host
         self.pixarDiorama = pixarDiorama
-        game = ReptonGame()
+        game = ReptonGame(blockTitle: pixarDiorama)
     }
 
     /// True when the last frame drew the Hi-Res picture (fbHi, HIRES_W x HIRES_H), else fbLo.
@@ -169,6 +173,8 @@ public final class ReptonDriver {
         }
 
         let st = stripState(fullscreen)
+        strip = st
+        stripHover = hover ?? activeFlash
         if hiresMode {
             if fbHi.isEmpty { fbHi = [UInt32](repeating: 0, count: HIRES_W * HIRES_H) }
             if hiresRenderer == nil { hiresRenderer = HiResRenderer(pixarDiorama: pixarDiorama) }

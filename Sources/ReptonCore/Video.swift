@@ -1,6 +1,8 @@
 // The BBC Micro MODE 5 screen: 8 KB of screen memory, the 6845 scroll start and a 4-colour
 // palette, drawn 3x (6x across) into a 960 x 768 picture. From src/video.rs (v1.0).
 
+import enum BBCFrame.BBCTitle
+
 public let WIN_W = 960
 public let GAME_H = 768
 public let STRIP_H = 64
@@ -142,6 +144,30 @@ public struct BbcScreen {
                 drawTileMasked(col - shiftLeft, startY + row, tile, colourMask)
             }
             for col in (32 - shiftLeft) ..< 32 { blankCell(col, startY + row) }
+        }
+    }
+
+    /// The block-letter title the other games have, in screen memory so that it dissolves with the rest. Each block is
+    /// two pixels by four lines, which is square on this screen, so the eight rows fill four character rows.
+    /// `rows` is the colour of each row of blocks: 1, 2 or 3.
+    public mutating func drawBlockTitle(_ text: String, _ startY: Int, rows: [Int]) {
+        let widths = text.map { $0 == " " ? 4 : 8 }
+        var x = 64 - (widths.reduce(0, +) - 1)
+        for (ch, width) in zip(text, widths) {
+            if let glyph = BBCTitle.glyphs[ch] {
+                for (r, bits) in glyph.enumerated() {
+                    for c in 0 ..< 8 where bits & (0x80 >> UInt8(c)) != 0 {
+                        for px in x + c * 2 ..< x + c * 2 + 2 where (0 ..< 128).contains(px) {
+                            let bit = 3 - UInt8(px & 3)
+                            let value = UInt8(rows[r] & 1) << bit | UInt8(rows[r] >> 1) << (bit + 4)
+                            for line in r * 4 ..< r * 4 + 4 {
+                                vram[(cellOffset(px >> 2, startY + (line >> 3)) + (line & 7)) & 0x1FFF] |= value
+                            }
+                        }
+                    }
+                }
+            }
+            x += width * 2
         }
     }
 

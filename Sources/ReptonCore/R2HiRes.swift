@@ -95,7 +95,7 @@ public final class R2HiResRenderer {
         mmWallSolid = mm("wall_solid_center"); mmWallYellow = mm("wall_yellow_bricks")
         mmCrown = mm("r3_crown"); mmTimeCapsule = mm("r3_time_capsule"); mmRepton = mm("repton_stand")
         logo = pixarDiorama
-            ? Sprite(RgbaImage.load("screens/repton2_logo.png").scaled(768 * HIRES_SCALE, 192 * HIRES_SCALE))
+            ? Sprite(RgbaImage.load("screens/repton2_title.png").scaled(768 * HIRES_SCALE, 192 * HIRES_SCALE))
             : r2Sprite("screens/repton2_logo.png", 768 * HIRES_SCALE, 192 * HIRES_SCALE)
     }
 

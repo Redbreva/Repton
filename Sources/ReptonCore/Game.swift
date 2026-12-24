@@ -96,6 +96,9 @@ func eqIgnoreASCIICase(_ a: String, _ b: String) -> Bool {
 
 public final class ReptonGame {
     public var screen = BbcScreen()
+    /// The app's title, in the block letters the other games use. Without it the screens have v1.0's brick one, which
+    /// is what the traces are compared with.
+    let blockTitle: Bool
     public var mode: GameMode = .status
 
     public var level = 0
@@ -149,7 +152,8 @@ public final class ReptonGame {
 
     var rng: UInt32 = 0x1985_BEEB
 
-    public init() {
+    public init(blockTitle: Bool = false) {
+        self.blockTitle = blockTitle
         progress = ProgressData.load()
         highScores = progress.highScores.map { HighScoreEntry(score: $0.0, name: $0.1) }
         hiScore = highScores.first?.score ?? 8000
@@ -1044,25 +1048,33 @@ public final class ReptonGame {
 
     // MARK: - Screens
 
-    private func drawPlusAndBanner() {
-        screen.drawRawCell(30, 2, PLUS_TOP)
-        screen.drawRawCell(31, 2, PLUS_TOP_R)
-        screen.drawRawCell(30, 3, PLUS_MID_L)
-        screen.drawRawCell(31, 3, PLUS_MID_R)
-        screen.drawRawCell(30, 4, PLUS_BOT)
-        screen.drawRawCell(31, 4, PLUS_BOT_R)
+    private func drawTitle() {
+        if blockTitle {
+            screen.drawBlockTitle("REPTON+", 2, rows: [2, 2, 2, 3, 3, 3, 1, 1])
+        } else {
+            screen.drawReptonLogoShifted(1, 1)
+            drawPlus()
+        }
         screen.colourMask = 0xF0
         let banner = isRepton3 ? "Repton Plus - \(currentPackName)" : "Repton Plus - Repton 1"
         let clamped = prefixScalars(banner, 30)
         screen.writeStr(max(0, 32 - clamped.utf8.count) / 2, 8, clamped)
     }
 
+    private func drawPlus() {
+        screen.drawRawCell(30, 2, PLUS_TOP)
+        screen.drawRawCell(31, 2, PLUS_TOP_R)
+        screen.drawRawCell(30, 3, PLUS_MID_L)
+        screen.drawRawCell(31, 3, PLUS_MID_R)
+        screen.drawRawCell(30, 4, PLUS_BOT)
+        screen.drawRawCell(31, 4, PLUS_BOT_R)
+    }
+
     private func renderStatusScreen() {
         updateHiScore()
         screen.clear()
         screen.resetDefaultPalette()
-        screen.drawReptonLogoShifted(1, 1)
-        drawPlusAndBanner()
+        drawTitle()
         screen.colourMask = 0x0F
         screen.writeBytes(11, 10, [0x83] + Array("Score :".utf8))
         screen.writeBytes(8, 12, Array("Hi-score :".utf8))
@@ -1348,7 +1360,11 @@ public final class ReptonGame {
         textBuf = ""
         screen.clear()
         screen.resetDefaultPalette()
-        screen.drawReptonLogo(3)
+        if blockTitle {
+            screen.drawBlockTitle("REPTON+", 4, rows: [2, 2, 2, 3, 3, 3, 1, 1])
+        } else {
+            screen.drawReptonLogo(3)
+        }
         screen.colourMask = 0xF0
         screen.writeBytes(0, 15, Array("Congratulations. ".utf8) + [0x83] + Array("Enter your name".utf8))
         screen.colourMask = 0xFF
@@ -1359,8 +1375,7 @@ public final class ReptonGame {
     private func renderHighScoreTable() {
         screen.clear()
         screen.resetDefaultPalette()
-        screen.drawReptonLogoShifted(1, 1)
-        drawPlusAndBanner()
+        drawTitle()
         screen.colourMask = 0x0F
         screen.writeBytes(4, 29, [0x81] + Array("Press ".utf8) + [0x82] + Array("SPACE BAR ".utf8) + [0x81] + Array("to play".utf8))
         screen.colourMask = 0xF0
