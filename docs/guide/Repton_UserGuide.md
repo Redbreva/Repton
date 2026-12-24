@@ -1,6 +1,6 @@
 ---
 title: Repton and Repton Two
-subtitle: macOS Native Edition — Version 2.3
+subtitle: macOS Native Edition — Version 2.4
 cover: ../05_hires_prelude.png
 cover_alt: Repton 3 Prelude in Hi-Res mode
 palette: 00513A 168A62 DDF2EA
@@ -26,24 +26,26 @@ Both apps run directly on the original BBC games’ screens, graphics data, and 
 
 ## Repton
 
-| ![The status screen, BBC picture](../01_bbc_status.png) | ![Repton 1, screen A](../02_bbc_repton1.png) | ![The map, BBC picture](../03_bbc_map.png) |
+| ![The title page, BBC picture](../00_bbc_title.png) | ![The title page in Hi-Res](../00_hires_title.png) | ![Passwords, BBC picture](../09_bbc_passwords.png) |
 |---|---|---|
+| ![The status screen, BBC picture](../01_bbc_status.png) | ![Repton 1, screen A](../02_bbc_repton1.png) | ![The map, BBC picture](../03_bbc_map.png) |
 | ![The status screen in Hi-Res](../04_hires_status.png) | ![Repton 3: Prelude](../05_hires_prelude.png) | ![Games, Packs and Level Select](../06_hires_level_select.png) |
 | ![Repton 3: Toccata](../07_hires_toccata.png) | ![The map in Hi-Res](../08_hires_map.png) | ![A pack finished](../10_hires_finished.png) |
 
-\pagebreak
-
 ## Repton Two
 
-| ![The status screen, BBC picture](../11_r2_bbc_status.png) | ![Screen A, BBC picture](../17_r2_bbc_playing.png) | ![The world map, BBC picture](../13_r2_bbc_map.png) |
+| ![The title page, BBC picture](../00_r2_bbc_title.png) | ![The title page in Hi-Res](../00_r2_hires_title.png) | ![Repton 2 finished, BBC picture](../12_r2_bbc_finished.png) |
 |---|---|---|
+| ![The status screen, BBC picture](../11_r2_bbc_status.png) | ![Screen A, BBC picture](../17_r2_bbc_playing.png) | ![The world map, BBC picture](../13_r2_bbc_map.png) |
 | ![The status screen in Hi-Res](../16_r2_hires_status.png) | ![Screen A in Hi-Res](../14_r2_hires_playing.png) | ![The world map in Hi-Res](../15_r2_hires_map.png) |
 
 \pagebreak
 
 # Playing Repton & Repton Two
 
-Both apps open on the **status screen**, showing your score, lives, current screen, and sound/music/map controls. Press **Space** to play, or **Enter** during gameplay to pause and return to the status screen. Press **F12** at any time to switch between **BBC Micro** and **Hi-Res**.
+Both apps open on a **title page**, over a game that plays itself, with the best three scores (in Repton Two, how your saved world stands). Press **Space** to play, **F7** for the controls or **F8** for a short briefing.
+
+The **status screen** shows your score, lives, current screen, and sound/music/map controls. **Enter** opens it, from the title page or during a game, which it pauses; **Space** carries on, and **F11** goes back to the title page. Press **F12** at any time to switch between **BBC Micro** and **Hi-Res**.
 
 ## Repton
 
@@ -98,8 +100,10 @@ The scrolling playfield sits above a strip of **twelve red function keys**. Clic
 | F8 | Start a new game or new world |
 | F9 | Switch between controller and keyboard |
 | F10 | Full screen on / off |
-| F11 | Not used |
+| F11 | Back to the title page, from the status screen |
 | F12 | BBC or Hi-Res picture and sounds |
+
+On the title page **F7** opens the controls and **F8** the briefing.
 
 On a Mac keyboard you may need **fn** for function keys; clicking the strip’s buttons always works.
 
@@ -111,7 +115,7 @@ On a Mac keyboard you may need **fn** for function keys; clicking the strip’s 
 |---|---|
 | Move | **← → ↑ ↓**, or **Z** (left), **X** (right), **;** (up), **/** (down) |
 | Play, or carry on | **Space** |
-| Status screen | **Enter** |
+| Status screen (pause) | **Enter** |
 | Map | **M** |
 | Lose a life (if trapped) | **Esc** |
 | Sound / Music on or off | **S** or **Q** · **D** or **W** |

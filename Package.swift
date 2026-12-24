@@ -13,7 +13,7 @@ let package = Package(
         .executable(name: "repton-trace", targets: ["ReptonTrace"])
     ],
     dependencies: [
-        .package(url: "https://github.com/Redbreva/BBCGameKit.git", from: "1.3.0"),
+        .package(url: "https://github.com/Redbreva/BBCGameKit.git", from: "1.4.0"),
     ],
     targets: [
         .target(
@@ -50,7 +50,7 @@ let package = Package(
         ),
         .testTarget(
             name: "ReptonCoreTests",
-            dependencies: ["ReptonCore"],
+            dependencies: ["ReptonCore", "ReptonShell"],
             path: "Tests/ReptonCoreTests"
         )
     ]

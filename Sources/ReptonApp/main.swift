@@ -3,6 +3,6 @@
 import ReptonCore
 import ReptonShell
 
-Shell.run(ShellConfig(title: "Repton", oldSaveFolder: "BBC Repton", newSaveFolder: "Repton")) { audio, host in
-    ReptonDriver(audio: audio, host: host, pixarDiorama: true)
+Shell.run(ShellConfig(title: "Repton", oldSaveFolder: "BBC Repton", newSaveFolder: "Repton")) { audio, pad, host in
+    ReptonDriver(audio: audio, pad: pad, host: host, pixarDiorama: true)
 }

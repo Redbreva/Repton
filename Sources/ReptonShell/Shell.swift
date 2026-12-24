@@ -24,16 +24,27 @@ public protocol GameDriver: AnyObject {
     var fbHi: [UInt32] { get }
     var strip: StripState { get }
     var stripHover: Int? { get }
+    /// The best three scores, for a game that keeps them; otherwise how the saved world stands.
+    var bestScores: [(name: String, score: UInt32)] { get }
+    var worldSoFar: [(String, String)] { get }
 }
 
 extension ReptonDriver: GameDriver {
     public var isPlaying: Bool { game.mode == .playing }
     public var onStatusScreen: Bool { game.mode == .status }
+    public var bestScores: [(name: String, score: UInt32)] { game.highScoresList().prefix(3).map { ($0.1, $0.0) } }
+    public var worldSoFar: [(String, String)] { [] }
 }
 
 extension ReptonTwoDriver: GameDriver {
     public var isPlaying: Bool { game.mode == .playing }
     public var onStatusScreen: Bool { game.mode == .status }
+    public var bestScores: [(name: String, score: UInt32)] { [] }
+    public var worldSoFar: [(String, String)] {
+        [("SCORE SO FAR", String(game.score)),
+         ("SCREENS VISITED", "\(game.screens.filter { $0.visited }.count) OF 16"),
+         ("DIAMONDS LEFT", String(game.counters.diamonds))]
+    }
 }
 
 public struct ShellConfig {
@@ -50,7 +61,7 @@ public struct ShellConfig {
 
 public enum Shell {
     /// Run the app. `make` builds the driver once the sound output and window exist.
-    public static func run(_ config: ShellConfig, make: @escaping (SoundSink, DriverHost) -> GameDriver) -> Never {
+    public static func run(_ config: ShellConfig, make: @escaping (SoundSink, Pad, DriverHost?) -> GameDriver) -> Never {
         if let res = Bundle.main.resourceURL?.appendingPathComponent("assets"),
            FileManager.default.fileExists(atPath: res.path) {
             AssetStore.root = res
@@ -89,6 +100,9 @@ public func stripKeys(_ st: StripState) -> [StripKey] {
         case .toggleHiRes:
             key.title = "HI-RES"
             key.status = st.hires ? "ON" : "OFF"
+        case .unused:
+            key.title = "TITLE"
+            key.state = st.onStatus ? .normal : .dim
         default: break
         }
         return key
@@ -154,10 +168,13 @@ final class GameView: NSView {
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, DriverHost {
     private let config: ShellConfig
-    private let make: (SoundSink, DriverHost) -> GameDriver
+    private let make: (SoundSink, Pad, DriverHost?) -> GameDriver
     private var window: NSWindow!
     private var view: GameView!
     private var driver: GameDriver!
+    /// The title page, while it is in front of the status page.
+    private var front: FrontPage?
+    private var mouseWasDown = false
     private let audio = AppAudio()
     private let controllerMonitor = BBCControllerMonitor()
     private lazy var controllerSession = BBCControllerSession(
@@ -167,6 +184,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, Driv
         selectsControllerOnConnect: true
     )
     private let picture = CALayer()
+    private let overlayLayer = CALayer()
     private let stripLayer = CALayer()
     private let stripPicture = StripPicture()
     private var toastLayer: CATextLayer?
@@ -187,7 +205,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, Driv
     var mouseIsDown = false
     var clickLatched = false
 
-    init(config: ShellConfig, make: @escaping (SoundSink, DriverHost) -> GameDriver) {
+    init(config: ShellConfig, make: @escaping (SoundSink, Pad, DriverHost?) -> GameDriver) {
         self.config = config
         self.make = make
     }
@@ -203,6 +221,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, Driv
         view.layer?.backgroundColor = NSColor.black.cgColor
         picture.contentsGravity = .resize
         view.layer?.addSublayer(picture)
+        overlayLayer.contentsGravity = .resize
+        view.layer?.addSublayer(overlayLayer)
         stripLayer.contentsGravity = .resize
         view.layer?.addSublayer(stripLayer)
         view.autoresizingMask = [.width, .height]
@@ -232,9 +252,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, Driv
             return e
         }
 
-        driver = make(audio, self)
+        driver = make(audio, Pad(), self)
         // Classic the first time the game is run, then the display last chosen
         if UserDefaults.standard.bool(forKey: "hiresMode") { driver.setHiRes(true) }
+        driver.frame(FrameInput())
+        openFrontPage()
         let l = view.displayLink(target: self, selector: #selector(tick(_:)))
         l.add(to: .main, forMode: .common)
         link = l
@@ -251,6 +273,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, Driv
     }
 
     func toggleFullscreen() { window.toggleFullScreen(nil) }
+
+    private func openFrontPage() {
+        front = FrontPage(for: driver) { [make] in make(NoSound(), Pad(reader: { nil }), nil) }
+    }
+
+    /// While the title page is up it takes its own keys first; F11 on the status page brings it back.
+    private func frontPageKeys(_ inp: inout FrameInput) {
+        let clicked = inp.mouseDown && !mouseWasDown ? inp.mouse.flatMap { buttonAt($0.0, $0.1) } : nil
+        mouseWasDown = inp.mouseDown
+        if let front {
+            if !front.take(&inp, clicked: clicked) { self.front = nil }
+        } else if driver.onStatusScreen, inp.pressed.contains(.f11) || clicked == 10 {
+            openFrontPage()
+        }
+    }
 
     func keyDown(_ k: Key, repeat isRepeat: Bool) {
         if !isRepeat {
@@ -359,7 +396,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, Driv
         cmdV = false
         clickLatched = false
         let wasHiRes = driver.showingHiRes
+        frontPageKeys(&inp)
         driver.frame(inp)
+        if let front {
+            if driver.onStatusScreen { front.step(hires: driver.showingHiRes) } else { self.front = nil }
+        }
         if driver.showingHiRes != wasHiRes { UserDefaults.standard.set(!wasHiRes, forKey: "hiresMode") }
     }
 
@@ -380,26 +421,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, Driv
     }
 
     private func present() {
-        let hi = driver.showingHiRes
-        let w = hi ? HIRES_W : WIN_W, h = hi ? HIRES_H : WIN_H
-        let data = (hi ? driver.fbHi : driver.fbLo).withUnsafeBufferPointer { Data(buffer: $0) }
-        guard let provider = CGDataProvider(data: data as CFData),
-              let img = CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4,
-                                space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue),
-                                provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
-        else { return }
+        // While the demo is between lives its last picture stays up
+        let shown: GameDriver = front?.demo ?? driver
+        let img = front.map { shown.isPlaying ? $0.backdrop : nil } ?? frameImage(shown)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         picture.frame = frameRect(view.bounds.size)
-        picture.contents = img
+        if let img { picture.contents = img }
         // The strip over the bottom of the picture, on whole pixels so its lettering stays sharp
         let scale = window.backingScaleFactor, frame = picture.frame
         let left = (frame.minX * scale).rounded(), top = ((frame.minY + frame.width * 0.75) * scale).rounded()
         let right = (frame.maxX * scale).rounded(), bottom = (frame.maxY * scale).rounded()
         stripLayer.frame = CGRect(x: left / scale, y: top / scale, width: (right - left) / scale, height: (bottom - top) / scale)
-        stripLayer.contents = stripPicture.image(StripLook(keys: stripKeys(driver.strip), hover: driver.stripHover),
+        stripLayer.contents = stripPicture.image(StripLook(keys: front?.keys(driver.strip) ?? stripKeys(driver.strip), hover: driver.stripHover),
                                                  width: Int(right - left))
+        overlayLayer.isHidden = front == nil
+        if let front {
+            overlayLayer.frame = CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: frame.width * 0.75)
+            overlayLayer.contents = front.overlay(width: Int(right - left), hires: driver.showingHiRes)
+        }
         if let toast = toastLayer {
             if let text = toastText {
                 let attrs: [NSAttributedString.Key: Any] = [

@@ -13,6 +13,20 @@ The same keys work in both pictures and, unless a table says otherwise, in both 
 
 In Repton Two, if Repton is stopped halfway across a tile, press the opposite direction to back him out.
 
+## Title Page
+
+Both apps open on the title page.
+
+| Action | Keys |
+|---|---|
+| Play | `Space` or `F1` |
+| Status screen | `Enter` or `F2` |
+| Map | `M` or `F3` |
+| Passwords and level select (Repton) | `P` or `F4` |
+| Controls page | `F7` |
+| Briefing page | `F8` |
+| Close a page | the same key again, `F11` or `Esc` |
+
 ## During a Game
 
 | Action | Keys |
@@ -35,6 +49,7 @@ In Repton, the map only works on Repton 1's screens A–H and on Repton 3 screen
 | Map | `M` |
 | Passwords and level select (Repton) | `P` |
 | Save the world (Repton Two) | `P` |
+| Title page | `F11` |
 
 ## The Map
 
@@ -66,7 +81,7 @@ A password works whichever pack is showing: the game finds the pack it belongs t
 
 ## Function Keys
 
-Every function key also has a button on the strip under the picture, which can be clicked. Each button shows its current setting, and a greyed-out button does nothing at that moment.
+Every function key also has a button on the strip under the picture, which can be clicked. Each button shows its current setting, and a greyed-out button does nothing at that moment. On the title page `F7` and `F8` open the controls and briefing pages instead.
 
 | Key | Button | What it does |
 |---|---|---|
@@ -80,7 +95,7 @@ Every function key also has a button on the strip under the picture, which can b
 | `F8` | Restart | A new game or a new world (`R`) |
 | `F9` | No Pad / Use | Switches between a controller and the keyboard |
 | `F10` | Full / Window | Full screen on or off (also `Cmd+F`) |
-| `F11` | | Not used |
+| `F11` | Title | Back to the title page, from the status screen |
 | `F12` | Hi-Res / BBC | Switches between the BBC and Hi-Res pictures and sounds |
 
 On a Mac keyboard you may need to hold `fn` for the function keys, and macOS may use some of them itself (for example, `F11` can show the desktop). The strip's buttons always work.
@@ -96,4 +111,4 @@ Xbox and PlayStation controllers work, connected by Bluetooth or USB. When one c
 | Status screen (on the password screen: back) | B | Circle |
 | Map | Y | Triangle |
 | Lose a life | LB + RB together, or View | L1 + R1 together, or Create / Share |
-| Play (status screen); status screen (in play) | Menu | Options |
+| Play (title page or status screen); status screen (in play) | Menu | Options |

@@ -24,6 +24,12 @@ while let a = it.next() {
     }
     args.append(a)
 }
+// repton-trace --front repton|repton2 <folder>: the title page and its two pages of information.
+if args.count >= 4, args[1] == "--front" {
+    AssetStore.root = URL(fileURLWithPath: "assets")
+    saveFrontPages(two: args[2] == "repton2", to: URL(fileURLWithPath: args[3]))
+    exit(0)
+}
 guard args.count >= 4, let frames = Int(args[3]),
       let script = try? String(contentsOfFile: args[2], encoding: .utf8) else {
     FileHandle.standardError.write(Data(

@@ -1,4 +1,4 @@
-# Repton and Repton Two (macOS Native Edition) — v2.3
+# Repton and Repton Two (macOS Native Edition) — v2.4
 
 Mac versions of **Superior Software's *Repton*, *Repton 2* and *Repton 3*** (1985–1986) for the BBC Micro, built in Swift with **AppKit** and **AVFoundation**. They use no third-party code and download nothing.
 
@@ -14,6 +14,10 @@ Dig through earth, collect every diamond and keep out from under the falling roc
 Play with the **BBC Micro picture and sound**, or switch at any time to a **Hi-Res picture** with drawn art and softer, modern sounds (`F12`).
 
 ## Gallery
+
+| Repton title page (BBC) | Repton title page (Hi-Res) | Repton Two title page (Hi-Res) |
+|---|---|---|
+| ![Repton BBC title page](docs/00_bbc_title.png) | ![Repton Hi-Res title page](docs/00_hires_title.png) | ![Repton Two Hi-Res title page](docs/00_r2_hires_title.png) |
 
 | Repton status screen (BBC) | Repton, screen A (BBC) | The map (BBC) |
 |---|---|---|
@@ -43,7 +47,8 @@ Play with the **BBC Micro picture and sound**, or switch at any time to a **Hi-R
 
 | Release | What | Files |
 |---|---|---|
-| **v2.3** | Standard window and a remembered display (this code) | `Repton-v2.3-macOS-arm64.dmg` / `.zip` |
+| **v2.4** | New title pages (this code) | `Repton-v2.4-macOS-arm64.dmg` / `.zip` |
+| **v2.3** | Standard window and a remembered display | `Repton-v2.3-macOS-arm64.dmg` / `.zip` |
 | **v2.2** | New Hi-Res scenery, Repton Two animation and controller pause | `Repton-v2.2-macOS-arm64.dmg` / `.zip` |
 | **v2.1** | Restyled function-key strip: Repton.app and Repton Two.app | `Repton-v2.1-macOS-arm64.dmg` / `.zip` |
 | **v2.0** | First native Swift apps | `Repton-v2.0-macOS-arm64.dmg` / `.zip` |
@@ -51,7 +56,13 @@ Play with the **BBC Micro picture and sound**, or switch at any time to a **Hi-R
 
 Both are on the [Releases](../../releases) page. The apps need a Mac with Apple silicon and macOS 14 or later. They are ad hoc signed, not notarised: the first time, right-click each app and choose **Open** (or allow it in **System Settings › Privacy & Security**).
 
-## What's New in v2.3
+## What's New in v2.4
+
+- **A title page for each app**: the title, how to start and the best three scores (in Repton Two, how your saved world stands), over a game that plays itself. `F7` lists the controls and `F8` is a short briefing.
+- **The original status page is one key away**: `F2` or `Return` opens it from the title page, and `F11` goes back.
+- **New lettering** for both titles, and the same function-key strip as the other games in the series.
+
+## What Was New in v2.3
 
 - **Both windows match the other games in the series**: they open at the same size, larger on a big screen, keep their shape and stop shrinking at 640 × 520.
 - **Each game remembers your display**: it starts in the BBC picture the first time, then in whichever you last chose with `F12`.
@@ -100,13 +111,14 @@ Every key and controller button is listed in [`CONTROLS.md`](CONTROLS.md).
 - **Move**: arrow keys, or the BBC keys `Z` (left), `X` (right), `;` (up) and `/` (down)
 - **Game**: `Space` play · `Enter` status screen · `M` map · `Esc` lose a life (if you are trapped) · `S` / `Q` sound on / off · `D` / `W` music on / off · `R` restart
 - **Repton**: `P` passwords and level select · **Repton Two**: `P` (on the status screen) or `F4` saves the world
-- **Function keys** (`F1`–`F12`, or click the strip under the picture): play · status · map · passwords or save · sound · music · lose a life · restart · controller · full screen · (unused) · BBC / Hi-Res
+- **Function keys** (`F1`–`F12`, or click the strip under the picture): play · status · map · passwords or save · sound · music · lose a life · restart · controller · full screen · title page · BBC / Hi-Res
+- **On the title page**: `Space` or `F1` play · `Enter` or `F2` status screen · `F7` controls · `F8` briefing
 
 On a Mac keyboard you may need to hold `fn` for the function keys, and macOS may use some of them itself; the strip's buttons always work.
 
 ## User Guide
 
-The illustrated user guide, `Repton_UserGuide.pdf`, is packed beside the app in the release downloads (from the next release on).
+The illustrated user guide, `Repton_UserGuide.pdf`, is packed beside the apps in the release downloads.
 
 It is built from `docs/guide/Repton_UserGuide.md` by `python3 docs/guide/build_guide.py` (it needs `wordcraft-cli`, and Swift to check the page layout). Edit the Markdown, not the PDF: the PDF is not kept in the repository, and `./package_release.sh` rebuilds it.
 
@@ -115,7 +127,7 @@ It is built from `docs/guide/Repton_UserGuide.md` by `python3 docs/guide/build_g
 ```bash
 ./run_tests.sh          # the proof tests (about 5 minutes)
 ./bundle_apps.sh        # ~/Developer/Builds/Repton/Repton.app and Repton Two.app
-./package_release.sh 2.3   # dist/Repton-v2.3-macOS-arm64.dmg and .zip, with both apps
+./package_release.sh 2.4   # dist/Repton-v2.4-macOS-arm64.dmg and .zip, with both apps
 ```
 
 Everything builds outside iCloud Drive, in `~/Developer/Builds/Repton`. `docs/make_gallery.sh` renders the gallery pictures from the proof scripts with `repton-trace --png`.
