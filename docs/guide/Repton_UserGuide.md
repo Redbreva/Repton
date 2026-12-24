@@ -1,6 +1,6 @@
 ---
 title: Repton and Repton Two
-subtitle: macOS Native Edition — Version 2.4
+subtitle: macOS Native Edition — Version 2.5
 cover: ../05_hires_prelude.png
 cover_alt: Repton 3 Prelude in Hi-Res mode
 palette: 00513A 168A62 DDF2EA

@@ -14,8 +14,8 @@ swift build -c release "${BUILD_FLAGS[@]}" --product ReptonApp
 swift build -c release "${BUILD_FLAGS[@]}" --product ReptonTwoApp
 BIN_DIR="$(swift build -c release --show-bin-path "${BUILD_FLAGS[@]}")"
 
-VERSION="2.4.0"
-BUILD_NUM="5"
+VERSION="2.5.0"
+BUILD_NUM="6"
 
 # Automatically reframe bespoke Pixar Nano Banana artwork when dropped in later
 rebuild_icon_from_art() {

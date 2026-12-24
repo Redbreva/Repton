@@ -3,12 +3,12 @@
 #   ~/Developer/Builds/Repton/dist/Repton-v<version>-macOS-arm64.dmg, .zip and SHA256SUMS-v<version>.txt
 # The .dmg holds both apps, the PDF user guide (built here from docs/guide/) and an Applications
 # link; the .zip holds a folder with both apps and the guide.
-# Usage: ./package_release.sh 2.4
+# Usage: ./package_release.sh 2.5
 # Outside iCloud Drive (REPTON_BUILD_DIR to change it), as bundle_apps.sh builds.
 set -euo pipefail
 
 cd "$(dirname "$0")"
-VERSION="${1:-2.4}"
+VERSION="${1:-2.5}"
 NAME="Repton-v${VERSION}-macOS-arm64"
 BUILD_DIR="${REPTON_BUILD_DIR:-$HOME/Developer/Builds/Repton}"
 DIST="$BUILD_DIR/dist"
