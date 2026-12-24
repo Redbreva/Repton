@@ -303,6 +303,47 @@ enum HiResDraw {
     }
 }
 
+/// Repton walking, four steps each way: away from the player (up the screen), towards them (down it), left and right.
+struct ReptonPaces {
+    enum Way { case up, down, left, right }
+    private let up, down, left, right: [Sprite]
+    private let away, facing, lookLeft, lookRight: Sprite
+
+    init() {
+        func load(_ name: String) -> Sprite {
+            Sprite(RgbaImage.load("sprites/repton_\(name).png", preferPixar: true).scaled(OBJ_PX, OBJ_PX))
+        }
+        func walk(_ way: String) -> [Sprite] { (1 ... 4).map { load("walk_\(way)_\($0)") } }
+        up = walk("up"); down = walk("down"); left = walk("left"); right = walk("right")
+        away = load("stand_away"); facing = load("stand")
+        lookLeft = load("stand_look_left"); lookRight = load("stand_look_right")
+    }
+
+    /// The picture for a step of the walk (they run forwards as the number rises), or standing when there is none.
+    func sprite(_ way: Way, step: Int?) -> Sprite {
+        switch way {
+        case .up: return step.map { up[$0 & 3] } ?? away
+        case .down: return step.map { down[$0 & 3] } ?? facing
+        case .left: return step.map { left[$0 & 3] } ?? lookLeft
+        case .right: return step.map { right[$0 & 3] } ?? lookRight
+        }
+    }
+
+    /// The picture for the first game's pose, or nil if it is not a walk. Its poses 0 and 1 are the BBC's climb, used for
+    /// both up and down the screen, and 2 to 9 its walks, which run forwards and then backwards.
+    func sprite(_ game: ReptonGame) -> Sprite? {
+        let x = Int(game.viewX >> 1), y = Int(game.viewY >> 1)
+        switch game.reptonPose {
+        case 0, 1:
+            let isUp = game.lastVertDir > 0
+            return sprite(isUp ? .up : .down, step: game.vertDir == 0 ? nil : isUp ? -y : y)
+        case 2 ... 5: return sprite(.right, step: game.horizDir == 0 ? nil : x)
+        case 6 ... 9: return sprite(.left, step: game.horizDir == 0 ? nil : -x)
+        default: return nil
+        }
+    }
+}
+
 public final class HiResRenderer {
     public let pixarDiorama: Bool
     private let wallVariants: [[Sprite]]
@@ -310,6 +351,7 @@ public final class HiResRenderer {
     private let minimapObjects: [Sprite]
     private let minimapRepton: Sprite
     private let reptonPoses: [Sprite]
+    private let reptonPaces: ReptonPaces?
     private let eggCracked, monsterStand, monsterLeft, monsterRight: Sprite
     private let r3Spirit1, r3Spirit2, r3Cage, r3Fungus, r3Transporter, r3Skull, r3Timebomb: Sprite
     private let r3Crown, r3TimeCapsule, r3WallMirror: Sprite
@@ -336,6 +378,7 @@ public final class HiResRenderer {
             poses.append(Sprite(raw.scaled(OBJ_PX, OBJ_PX)))
         }
         reptonPoses = poses
+        reptonPaces = pixarDiorama ? ReptonPaces() : nil
         minimapRepton = mmRepton!
 
         func scaled(_ name: String) -> Sprite {
@@ -566,7 +609,8 @@ public final class HiResRenderer {
         if case let .dying(step, _) = game.mode, step >= 6 { hide = true }
         if !hide {
             shadow?.blitClipped(&fb, VIEW_X0 + 14 * TILE_PX, 14 * TILE_PX, clip)
-            reptonPoses[game.reptonPose & 15].blitClipped(&fb, VIEW_X0 + 14 * TILE_PX, 14 * TILE_PX, clip)
+            let repton = reptonPaces?.sprite(game) ?? reptonPoses[game.reptonPose & 15]
+            repton.blitClipped(&fb, VIEW_X0 + 14 * TILE_PX, 14 * TILE_PX, clip)
         }
     }
 

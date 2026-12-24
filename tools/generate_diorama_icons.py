@@ -21,6 +21,9 @@ SIZE = 1024
 
 
 def load_sprite(name: str) -> Image.Image:
+    large = ROOT / "Blender" / "icon" / name      # the characters, at the size Blender renders them
+    if large.exists():
+        return Image.open(large).convert("RGBA")
     pixar_path = PIXAR / name
     if pixar_path.exists():
         return Image.open(pixar_path).convert("RGBA")
@@ -105,8 +108,8 @@ def make_repton_icon() -> None:
     bg.alpha_composite(radial_glow(512, 340, 320, (255, 214, 122, 95)))
     bg = vignette(bg, 0.42)
 
-    paste_with_shadow(bg, diamond, cx=735, cy=315, height=250, shadow_offset=(0, 14), blur=16, alpha=145)
-    paste_with_shadow(bg, repton, cx=482, cy=540, height=640, shadow_offset=(0, 22), blur=24, alpha=180)
+    paste_with_shadow(bg, diamond, cx=745, cy=330, height=250, shadow_offset=(0, 14), blur=16, alpha=145)
+    paste_with_shadow(bg, repton, cx=470, cy=535, height=800, shadow_offset=(0, 22), blur=24, alpha=180)
 
     raw_path = Path("/tmp/repton_raw_icon.png")
     out_png = ROOT / "assets" / "AppIcon.png"
@@ -135,8 +138,8 @@ def make_repton2_icon() -> None:
     bg = vignette(bg, 0.42)
 
     paste_with_shadow(bg, transporter, cx=512, cy=480, height=560, shadow_offset=(0, 0), blur=26, alpha=90)
-    paste_with_shadow(bg, spirit, cx=275, cy=305, height=240, shadow_offset=(0, 12), blur=18, alpha=130)
-    paste_with_shadow(bg, repton, cx=535, cy=548, height=620, shadow_offset=(0, 22), blur=24, alpha=180)
+    paste_with_shadow(bg, spirit, cx=262, cy=335, height=230, shadow_offset=(0, 12), blur=18, alpha=130)
+    paste_with_shadow(bg, repton, cx=545, cy=535, height=800, shadow_offset=(0, 22), blur=24, alpha=180)
 
     raw_path = Path("/tmp/repton2_raw_icon.png")
     out_png = ROOT / "assets" / "AppIcon2.png"

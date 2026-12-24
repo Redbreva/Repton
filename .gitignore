@@ -7,3 +7,6 @@ __pycache__/
 
 # Swift build output and the code indexer's cache
 .build/
+
+# Blender keeps the last save beside the file
+*.blend1

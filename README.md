@@ -147,6 +147,7 @@ Everything builds outside iCloud Drive, in `~/Developer/Builds/Repton`. `docs/ma
 - [`Sources/ReptonTrace/`](Sources/ReptonTrace/): `repton-trace`, which prints the proof log
 - [`Tests/`](Tests/): the proof tests and their key scripts, with the v1.0 Rust results pinned
 - [`assets/`](assets/): the original games' data, the Repton 3 packs, the Hi-Res art and the app icons
+- [`Blender/`](Blender/): the Hi-Res Repton and monster as 3D models. `Repton_characters.blend` opens with a sample of the poses, and `make_characters.py` builds and renders all of them; `to_game.py` shrinks them for `assets/sprites/pixar/`
 - [`docs/`](docs/): the gallery; [`docs/guide/`](docs/guide/): the guide's source (see User Guide).
 
 ## Credits

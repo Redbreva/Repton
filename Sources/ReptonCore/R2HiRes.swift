@@ -39,7 +39,7 @@ public final class R2HiResRenderer {
     private let reptonStand, reptonLeft, reptonRight, reptonClimb, explosion, eggCracked: Sprite
     private let reptonWalkLeft: [Sprite]
     private let reptonWalkRight: [Sprite]
-    private let reptonClimbFrames: [Sprite]
+    private let reptonPaces: ReptonPaces?
     private let monsterL, monsterR, spirit1, spirit2: Sprite
     private let mmEarth1, mmEarth2, mmEarth3, mmDiamond, mmKey, mmSkull, mmTransporter, mmCage: Sprite
     private let mmSafe, mmRock, mmEgg, mmWall, mmWallSolid, mmWallYellow, mmCrown, mmTimeCapsule: Sprite
@@ -74,14 +74,14 @@ public final class R2HiResRenderer {
         if pixarDiorama {
             reptonWalkLeft = [reptonLeft, load("repton_walk_left_2"), load("repton_walk_left_3"), load("repton_walk_left_4")]
             reptonWalkRight = [reptonRight, load("repton_walk_right_2"), load("repton_walk_right_3"), load("repton_walk_right_4")]
-            reptonClimbFrames = [reptonClimb, load("repton_climb_right")]
+            reptonPaces = ReptonPaces()
             cavernBackdrop = HiResDraw.makeCavernBackdrop(size: R2_OBJ_PX)
             contactShadow = HiResDraw.makeContactShadow(size: R2_OBJ_PX)
             meteorSprite = HiResDraw.makeMeteorSprite(size: 64)
         } else {
             reptonWalkLeft = [reptonLeft]
             reptonWalkRight = [reptonRight]
-            reptonClimbFrames = [reptonClimb]
+            reptonPaces = nil
             cavernBackdrop = nil
             contactShadow = nil
             meteorSprite = nil
@@ -309,8 +309,7 @@ public final class R2HiResRenderer {
         if case .dying = game.mode {
             rSp = explosion
         } else if game.vertDir != 0 {
-            let idx = (Int(game.mainLoopCounter) / 5) & (reptonClimbFrames.count - 1)
-            rSp = reptonClimbFrames[idx]
+            rSp = reptonPaces?.sprite(game.vertDir > 0 ? .up : .down, step: Int(game.mainLoopCounter) / 4) ?? reptonClimb
         } else if game.horizDir < 0 {
             let idx = (Int(game.mainLoopCounter) / 4) & (reptonWalkLeft.count - 1)
             rSp = reptonWalkLeft[idx]

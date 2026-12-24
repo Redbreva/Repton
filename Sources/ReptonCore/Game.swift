@@ -125,6 +125,8 @@ public final class ReptonGame {
     var viewY: UInt8 = 2
 
     var vertDir: Int8 = 0
+    /// The way he last walked up (1) or down (-1) the screen; only the Hi-Res picture looks at it
+    var lastVertDir: Int8 = -1
     var horizDir: Int8 = 0
     var reptonPose = 10
     var idleCounter: UInt8 = 0
@@ -750,7 +752,7 @@ public final class ReptonGame {
         if vertDir > 0 { moveReptonUp() } else if vertDir < 0 { moveReptonDown() }
         if horizDir < 0 { moveReptonLeft() } else if horizDir > 0 { moveReptonRight() }
 
-        if vertDir != 0 { reptonPose = Int((viewY >> 2) & 1) }
+        if vertDir != 0 { reptonPose = Int((viewY >> 2) & 1); lastVertDir = vertDir }
         if horizDir != 0 {
             let idx = Int((viewX >> 1) & 7)
             reptonPose = horizDir < 0 ? REPTON_MOVING_LEFT_SPRITES[idx] : REPTON_MOVING_RIGHT_SPRITES[idx]

@@ -257,7 +257,7 @@ extension ReptonGame {
         if vertDir > 0 { r3MoveUp() } else if vertDir < 0 { r3MoveDown() }
         if horizDir < 0 { r3MoveLeft(audio) } else if horizDir > 0 { r3MoveRight(audio) }
 
-        if vertDir != 0 { reptonPose = Int((viewY >> 2) & 1) }
+        if vertDir != 0 { reptonPose = Int((viewY >> 2) & 1); lastVertDir = vertDir }
         if horizDir != 0 {
             let idx = Int((viewX >> 1) & 7)
             reptonPose = horizDir < 0 ? REPTON_MOVING_LEFT_SPRITES[idx] : REPTON_MOVING_RIGHT_SPRITES[idx]
