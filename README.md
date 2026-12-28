@@ -1,10 +1,13 @@
-# Repton and Repton Two (macOS Native Edition) — v2.5
+# Repton and Repton Two (for macOS and the web) — v2.5
 
-Mac versions of **Superior Software's *Repton*, *Repton 2* and *Repton 3*** (1985–1986) for the BBC Micro, built in Swift with **AppKit** and **AVFoundation**. They use no third-party code and download nothing.
+Remakes of **Superior Software's *Repton*, *Repton 2* and *Repton 3*** (1985–1986) for the BBC Micro, written in Swift. There are two versions, made from the same source:
 
-There are two apps in one download:
+- **macOS:** native Mac apps, ready to [download](https://github.com/Redbreva/Repton/releases/latest). They are built with **AppKit** and **AVFoundation**, use no third-party code and download nothing.
+- **Web:** the same games in a browser, on a Mac, Windows or Linux computer. You build them yourself: see [Web/README.md](Web/README.md).
 
-| App | Games |
+There are two games, each an app on the Mac (both are in one download) and a page on the web:
+
+| Game | What is in it |
 |---|---|
 | **Repton** | *Repton* (12 screens, A–L) and *Repton 3*: Prelude, Toccata and Finale, the 15 screen sets of *Around the World*, *The Life of Repton* and *Repton Thru' Time*, and any BBC Repton 3 pack you add |
 | **Repton Two** | *Repton 2*: one world of 16 linked screens (A–P), with transporters, jigsaw pieces and a saved world |
@@ -142,6 +145,10 @@ It is built from `docs/guide/Repton_UserGuide.md` by `python3 docs/guide/build_g
 
 Everything builds outside iCloud Drive, in `~/Developer/Builds/Repton`. `docs/make_gallery.sh` renders the gallery pictures from the proof scripts with `repton-trace --png`.
 
+### The web version
+
+`Web` and `WebTwo` build the same games for a web browser, from the same source: see [Web/README.md](Web/README.md). They are not part of the Mac download, and the Mac apps don't need them.
+
 ## Project Structure
 
 - [`Sources/ReptonCore/`](Sources/ReptonCore/): both games, with no window or sound code
@@ -155,6 +162,7 @@ Everything builds outside iCloud Drive, in `~/Developer/Builds/Repton`. `docs/ma
 - [`Sources/ReptonShell/`](Sources/ReptonShell/): the Mac app shared by both games (window, drawing, sound, keys, mouse)
 - [`Sources/ReptonApp/`](Sources/ReptonApp/), [`Sources/ReptonTwoApp/`](Sources/ReptonTwoApp/): the two apps
 - [`Sources/ReptonTrace/`](Sources/ReptonTrace/): `repton-trace`, which prints the proof log
+- [`Web/`](Web/), [`WebTwo/`](WebTwo/): the web versions of Repton and Repton Two
 - [`Tests/`](Tests/): the proof tests and their key scripts, with the v1.0 Rust results pinned
 - [`assets/`](assets/): the original games' data, the Repton 3 packs, the Hi-Res art and the app icons
 - [`Blender/`](Blender/): the Hi-Res Repton and monster as 3D models. `Repton_characters.blend` opens with a sample of the poses, and `make_characters.py` builds and renders all of them; `to_game.py` shrinks them for `assets/sprites/pixar/`

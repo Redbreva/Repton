@@ -269,9 +269,13 @@ enum HiResDraw {
                     let sy = (y - clip.y0 + baseY) % th
                     let srcRow = sy * tw
                     let dstRow = y * HIRES_W
-                    for x in clip.x0 ..< clip.x1 {
-                        let sx = (x - clip.x0 + baseX) % tw
-                        f[dstRow + x] = s[srcRow + sx]
+                    // The rest of the first tile, then a tile at a time
+                    var x = clip.x0, sx = baseX
+                    while x < clip.x1 {
+                        let n = min(tw - sx, clip.x1 - x)
+                        for k in 0 ..< n { f[dstRow + x + k] = s[srcRow + sx + k] }
+                        x += n
+                        sx = 0
                     }
                 }
             }
