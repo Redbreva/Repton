@@ -1,4 +1,4 @@
-# Repton and Repton Two (for macOS and the web) — v2.5
+# Repton and Repton Two (for macOS and the web) — v2.6
 
 Remakes of **Superior Software's *Repton*, *Repton 2* and *Repton 3*** (1985–1986) for the BBC Micro, written in Swift. There are two versions, made from the same source:
 
@@ -50,7 +50,8 @@ Play with the **BBC Micro picture and sound**, or switch at any time to a **Hi-R
 
 | Release | What | Files |
 |---|---|---|
-| **v2.5** | New Hi-Res Repton and monster (this code) | `Repton-v2.5-macOS-arm64.dmg` / `.zip` |
+| **v2.6** | Controller rumble (this code) | `Repton-v2.6-macOS-arm64.dmg` / `.zip` |
+| **v2.5** | New Hi-Res Repton and monster | `Repton-v2.5-macOS-arm64.dmg` / `.zip` |
 | **v2.4** | New title pages | `Repton-v2.4-macOS-arm64.dmg` / `.zip` |
 | **v2.3** | Standard window and a remembered display | `Repton-v2.3-macOS-arm64.dmg` / `.zip` |
 | **v2.2** | New Hi-Res scenery, Repton Two animation and controller pause | `Repton-v2.2-macOS-arm64.dmg` / `.zip` |
@@ -60,7 +61,14 @@ Play with the **BBC Micro picture and sound**, or switch at any time to a **Hi-R
 
 Both are on the [Releases](../../releases) page. The apps need a Mac with Apple silicon and macOS 14 or later. They are ad hoc signed, not notarised: the first time, right-click each app and choose **Open** (or allow it in **System Settings › Privacy & Security**).
 
-## What's New in v2.5
+## What's New in v2.6
+
+- **Controller rumble**, in both games: when a rock lands near you (harder the closer it is), when an egg hatches a monster near you, when a transporter moves you and when you lose a life.
+- **Web versions**: both games can now also be built to play in a browser (see [Web/README.md](Web/README.md)).
+
+The games play exactly as before.
+
+## What Was New in v2.5
 
 - **New Hi-Res Repton and monster**, modelled in 3D: Repton as Superior Software's 1985 flyer drew him, with big eyes, a yellow T-shirt and blue trousers, and the monster as a scaly, fanged lizard with a plated yellow belly.
 - **He walks the way he is going**: away from you up the screen and towards you down it, in place of the BBC's climbing pose, with proper steps in every direction.
@@ -114,7 +122,7 @@ The games play exactly as before: the keys sit at the same places on the strip, 
 - **Repton 1 and 18 Repton 3 packs in one app**: choose any game, pack and unlocked screen on the **Games, Packs and Level Select** screen (`P` or `F4`), by clicking or with the arrow keys, or type a password. Progress is saved for each pack.
 - **Your own packs**: put any BBC Repton 3 screen file (9,760 bytes) in `~/Library/Application Support/Repton/packs/` and it appears under **Custom**.
 - **Repton Two's world is saved**: when you go to the status screen, use a transporter or press `F4` (in play or on the status screen), the whole world is saved, every screen just as you left it. The map (`M`) shows any screen you have visited.
-- **Controllers**: Xbox and PlayStation controllers work (`F9` switches between controller and keyboard), and the key strip shows the right buttons for each.
+- **Controllers**: Xbox and PlayStation controllers work (`F9` switches between controller and keyboard) and rumble, for a rock landing near you, a hatching monster, a transporter or a lost life, and the key strip shows the right buttons for each.
 - **Function keys**: every function key also has a button on the strip under the picture, which can be clicked.
 
 ## Controls
@@ -140,7 +148,7 @@ It is built from `docs/guide/Repton_UserGuide.md` by `python3 docs/guide/build_g
 ```bash
 ./run_tests.sh          # the proof tests (about 5 minutes)
 ./bundle_apps.sh        # ~/Developer/Builds/Repton/Repton.app and Repton Two.app
-./package_release.sh 2.5   # dist/Repton-v2.5-macOS-arm64.dmg and .zip, with both apps
+./package_release.sh 2.6   # dist/Repton-v2.6-macOS-arm64.dmg and .zip, with both apps
 ```
 
 Everything builds outside iCloud Drive, in `~/Developer/Builds/Repton`. `docs/make_gallery.sh` renders the gallery pictures from the proof scripts with `repton-trace --png`.

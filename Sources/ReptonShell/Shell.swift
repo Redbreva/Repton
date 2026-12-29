@@ -20,6 +20,8 @@ public protocol GameDriver: AnyObject {
     var isPlaying: Bool { get }
     var onStatusScreen: Bool { get }
     var pad: Pad { get }
+    /// What has just happened that is to be felt through the controller.
+    func takeJolt() -> Jolt?
     var fbLo: [UInt32] { get }
     var fbHi: [UInt32] { get }
     var strip: StripState { get }
@@ -32,6 +34,7 @@ public protocol GameDriver: AnyObject {
 extension ReptonDriver: GameDriver {
     public var isPlaying: Bool { game.mode == .playing }
     public var onStatusScreen: Bool { game.mode == .status }
+    public func takeJolt() -> Jolt? { game.takeJolt() }
     public var bestScores: [(name: String, score: UInt32)] { game.highScoresList().prefix(3).map { ($0.1, $0.0) } }
     public var worldSoFar: [(String, String)] { [] }
 }
@@ -39,6 +42,7 @@ extension ReptonDriver: GameDriver {
 extension ReptonTwoDriver: GameDriver {
     public var isPlaying: Bool { game.mode == .playing }
     public var onStatusScreen: Bool { game.mode == .status }
+    public func takeJolt() -> Jolt? { game.takeJolt() }
     public var bestScores: [(name: String, score: UInt32)] { [] }
     public var worldSoFar: [(String, String)] {
         [("SCORE SO FAR", String(game.score)),
@@ -398,10 +402,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, Driv
         let wasHiRes = driver.showingHiRes
         frontPageKeys(&inp)
         driver.frame(inp)
+        if let jolt = driver.takeJolt(), driver.pad.useController { rumble(jolt) }
         if let front {
             if driver.onStatusScreen { front.step(hires: driver.showingHiRes) } else { self.front = nil }
         }
         if driver.showingHiRes != wasHiRes { UserDefaults.standard.set(!wasHiRes, forKey: "hiresMode") }
+    }
+
+    private func rumble(_ jolt: Jolt) {
+        func play(_ strength: Float, _ sharpness: Float, _ seconds: Double) {
+            controllerMonitor.playRumble(impactIntensity: strength, impactSharpness: 0.8, continuousIntensity: strength * 0.8,
+                                         continuousSharpness: sharpness, duration: seconds, decayTail: true)
+        }
+        switch jolt {
+        case .thud(let near): play(0.75 * near, 0.25, 0.1)
+        case .hatch(let near): play(0.65 * near, 0.7, 0.22)
+        case .transporter: play(0.6, 0.6, 0.45)
+        case .death: play(1, 0.3, 0.6)
+        }
     }
 
     /// The standard 1024 x 832 frame fitted to the view with black bars. The 960 x 832 frame buffer

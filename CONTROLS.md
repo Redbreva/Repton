@@ -112,3 +112,5 @@ Xbox and PlayStation controllers work, connected by Bluetooth or USB. When one c
 | Map | Y | Triangle |
 | Lose a life | LB + RB together, or View | L1 + R1 together, or Create / Share |
 | Play (title page or status screen); status screen (in play) | Menu | Options |
+
+The controller rumbles, if it can, when a rock lands near you (harder the closer it is), when an egg hatches a monster near you, when a transporter moves you and when you lose a life. It does so only while the controller is the one in use.

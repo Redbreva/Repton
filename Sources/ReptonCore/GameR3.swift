@@ -470,6 +470,7 @@ extension ReptonGame {
         let found = r3.transporters.first { Int($0.srcX) == sx && Int($0.srcY) == sy }
         map[sy * 32 + sx] = R3Obj.EMPTY
         guard let tr = found else { return }
+        feel(.transporter)
         if soundOn {
             audio.sound(0x11, 1, 120, 2)
             audio.sound(0x12, 1, 180, 2)
@@ -544,6 +545,7 @@ extension ReptonGame {
             beginKillRepton(audio)
             return true
         }
+        if under != R3Obj.EMPTY { feelThud(dstX, dstY) }
         return false
     }
 
@@ -620,6 +622,7 @@ extension ReptonGame {
             if r3.monsters[i].waitCounter < 96 {
                 let w = r3.monsters[i].waitCounter
                 r3.monsters[i].waitCounter = w > 252 ? 255 : w + 3
+                if w < 64, r3.monsters[i].waitCounter >= 64 { feelHatch(Int(mx >> 2), Int(my >> 2)) }
                 drawR3WorldSprite(mx, my, r3.monsters[i].waitCounter < 64 ? Int(R3Obj.BROKEN_EGG) : Int(R3Obj.MONSTER))
                 continue
             }

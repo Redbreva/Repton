@@ -1,6 +1,6 @@
 ---
 title: Repton and Repton Two
-subtitle: macOS Native Edition — Version 2.5
+subtitle: macOS Native Edition — Version 2.6
 cover: ../05_hires_prelude.png
 cover_alt: Repton 3 Prelude in Hi-Res mode
 palette: 00513A 168A62 DDF2EA
@@ -135,6 +135,8 @@ Connect a DualSense or Xbox controller by Bluetooth or USB — the game switches
 | Lose a life | LB + RB together | L1 + R1 together |
 
 On the password screen, the D-pad picks the screen and pack, **A / Cross** starts it, and **B / Circle** goes back.
+
+The controller rumbles, if it can, when a rock lands near you (harder the closer it is), when an egg hatches a monster near you, when a transporter moves you and when you lose a life. It does so only while the controller is the one in use.
 
 # Display, Audio & Saves
 

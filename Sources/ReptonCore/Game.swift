@@ -100,6 +100,8 @@ public final class ReptonGame {
     /// is what the traces are compared with.
     let blockTitle: Bool
     public var mode: GameMode = .status
+    /// For the controller's rumble: see Jolt.swift
+    var jolt: Jolt?
 
     public var level = 0
     public var startedOnLevel = 0
@@ -680,6 +682,7 @@ public final class ReptonGame {
         if soundOn { audio.sound(0x10, -15, 6, 2) }
         screen.palette[0] = 0
         mode = .dying(step: 0, waitVsyncs: 6)
+        feel(.death)
     }
 
     private func updateHiScore() {
@@ -934,6 +937,7 @@ public final class ReptonGame {
             beginKillRepton(audio)
             return true
         }
+        if under != OBJ_EMPTY { feelThud(dstX, dstY) }
         if obj == OBJ_EGG && under != OBJ_EMPTY { crackEgg(dstX, dstY) }
         return false
     }
@@ -1000,6 +1004,7 @@ public final class ReptonGame {
             if monsters[i].waitCounter < 128 {
                 let w = monsters[i].waitCounter
                 monsters[i].waitCounter = w > 252 ? 255 : w + 3
+                if w < 64, monsters[i].waitCounter >= 64 { feelHatch(Int(mx >> 2), Int(my >> 2)) }
                 drawWorldSprite(mx, my, monsters[i].waitCounter < 64 ? SPRITE_OFFSET_CRACKED_EGG : SPRITE_OFFSET_MONSTER_STANDING)
                 checkMonsterCrushed(i, audio)
                 continue

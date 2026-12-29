@@ -99,6 +99,8 @@ public final class Repton2Game {
     /// The app's title, in the block letters the other games use; without it, v1.0's brick one (see ReptonGame).
     let blockTitle: Bool
     public var mode = R2Mode.status
+    /// For the controller's rumble: see Jolt.swift
+    var jolt: Jolt?
 
     public var screens: [R2ScreenState] = []
     public var transporters: [R2Transporter] = []
@@ -519,6 +521,7 @@ public final class Repton2Game {
         musicEnabled = false
         if soundOn { audio.sound(0x10, -15, 6, 2) }
         mode = .dying(step: 0, waitVsyncs: 4)
+        feel(.death)
     }
 
     @inline(__always) private func getObj(_ x: Int, _ y: Int) -> UInt8 {
@@ -772,6 +775,7 @@ public final class Repton2Game {
         setObj(sx, sy, R2Obj.empty)
         guard let idx = found else { return }
         transporters[idx].used = true
+        feel(.transporter)
         let dstScr = Int(transporters[idx].dstScreen)
         let dstX = Int(transporters[idx].dstX), dstY = Int(transporters[idx].dstY)
         if soundOn {
@@ -811,10 +815,12 @@ public final class Repton2Game {
         }
         drawWorldObject(srcX, srcY)
         drawWorldObject(dstX, dstY)
-        if getObj(dstX, dstY + 1) == R2Obj.reptonMarker {
+        let under = getObj(dstX, dstY + 1)
+        if under == R2Obj.reptonMarker {
             beginKillRepton(audio)
             return true
         }
+        if !R2Obj.isEmpty(under) { feelThud(dstX, dstY) }
         return false
     }
 
@@ -890,6 +896,7 @@ public final class Repton2Game {
             if wait < 96 {
                 let (w, o) = wait.addingReportingOverflow(3)
                 screens[currentScreen].monsters[i].waitCounter = o ? 255 : w
+                if wait < 64, w >= 64 { feelHatch(Int(mx >> 2), Int(my >> 2)) }
                 drawPlayingSpriteWorld(mx, my, wait < 64 ? 0x09 : 0x0F)
                 continue
             }
